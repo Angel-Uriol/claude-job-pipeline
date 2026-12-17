@@ -118,7 +118,7 @@ def test_settings_card_validates(prof: Path) -> None:
 
 def test_search_cards_hand_back_client_actions(prof: Path) -> None:
     p = proposals.propose_action("start_search", "Find new jobs", "")
-    assert proposals.apply(p.id, prof)["client_action"] == {"run": "daily"}
+    assert proposals.apply(p.id, prof)["client_action"] == {"run": "full-search"}
     p = proposals.propose_action("start_premium_search", "x", "", {"companies": ["NVIDIA"]})
     out = proposals.apply(p.id, prof)
     assert out["client_action"] == {"run": "premium"}
@@ -257,3 +257,28 @@ def test_route_reports_llm_errors(prof: Path, monkeypatch: pytest.MonkeyPatch) -
     assert json.loads(r.text.splitlines()[0]) == {"type": "error",
                                                   "text": "No Anthropic API key saved"}
     assert c.get("/api/jobi").json()["busy"] is False
+
+
+def test_openai_jobi_uses_same_proposal_approval(prof: Path, monkeypatch: pytest.MonkeyPatch):
+    from job_pipeline.config import Secrets
+    from job_pipeline.llm.openai_client import OpenAIClient
+
+    before = prof.read_text()
+    events = []
+
+    def loop(self, items, **kwargs):
+        value = kwargs["run_tool"]("propose_profile_change", {
+            "changes": {"headline": "Data engineer"}, "reason": "user asked"})
+        assert "error" not in json.loads(value)
+        kwargs["on_text"]("Review the change card.")
+        return "Review the change card."
+
+    monkeypatch.setattr(OpenAIClient, "tool_loop", loop)
+    result = agent.run_turn("Change my headline to Data engineer", page="/profile",
+        ctx=_ctx(prof), emit=events.append,
+        secrets=Secrets(JOB_PIPELINE_AUTH_MODE="openai_api", OPENAI_API_KEY="fake"))
+    assert prof.read_text() == before
+    assert result["cost_usd"] is None
+    assert any(e["type"] == "proposal" for e in events)
+    proposals.apply(result["cards"][0], prof)
+    assert yaml.safe_load(prof.read_text())["profile"]["headline"] == "Data engineer"

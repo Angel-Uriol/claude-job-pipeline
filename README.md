@@ -1,13 +1,13 @@
 # claude-job-pipeline
 
-**A Claude-powered job search that runs on your own computer.** Tell it about yourself
+**A job search powered by Claude or ChatGPT / OpenAI that runs on your own computer.** Tell it about yourself
 once; it finds openings at the companies you care about, scores each one against your
 real experience, and tailors your resume for the ones worth applying to, without
 inventing a single skill or number.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Runs locally](https://img.shields.io/badge/runs-on%20your%20computer-0f766e)
-![Powered by Claude](https://img.shields.io/badge/powered%20by-Claude-6366f1)
+![AI providers](https://img.shields.io/badge/AI-Claude%20%7C%20OpenAI-6366f1)
 
 Made by **[Angel Uriol](https://www.linkedin.com/in/angel-uriol-6463461a3)**, with
 **Jobi** 🤖, the app's built-in helper.
@@ -19,7 +19,7 @@ Made by **[Angel Uriol](https://www.linkedin.com/in/angel-uriol-6463461a3)**, wi
 > 2. Double-click **`Start.command`** (Mac) or **`Start.bat`** (Windows).
 >    *First time on a Mac: right-click → **Open** → **Open**.*
 > 3. Your browser opens the app. Click **Set up everything**, sign in with your
->    Claude account, and answer a short chat. That's it.
+>    Claude or ChatGPT account (or use an API key), and answer a short chat. That's it.
 >
 > Just curious? Click **Try the demo** on the Setup page to explore with made-up jobs.
 
@@ -28,22 +28,22 @@ Made by **[Angel Uriol](https://www.linkedin.com/in/angel-uriol-6463461a3)**, wi
 1. **Searches** open roles at the companies you pick (Greenhouse, Lever and Ashby job
    boards, plus RemoteOK and optional open-web search), or browses careers sites for
    you in Chrome.
-2. **Scores** every posting against *your* profile: a cheap Claude pre-filter, then a
+2. **Scores** every posting against *your* profile: a fast AI pre-filter, then a
    five-axis fit rubric (stack · level · function · bridgeability · desirability),
    with plain reasons for each match and what's missing.
-3. **Tailors** a `.docx` resume per job, honestly. Claude can rephrase and reorder
+3. **Tailors** a `.docx` resume per job, honestly. Your selected AI can rephrase and reorder
    what's on your resume but never invents skills or changes a metric.
 4. **Tracks** your applications (status, notes, follow-ups, the resume you sent) and
    helps you **compare your top matches** (pay, benefits, reviews) and **prepare for interviews**.
 5. **Jobi** 🤖, a little helper in the corner, changes your profile, adds companies,
    runs searches and fixes setup problems when you ask. Every change waits for your OK.
 
-Everything stays on your computer. Claude only sees what each step needs.
+Profiles and job history are stored on your computer. The selected AI provider receives the resume, profile, job text or conversation needed for each AI-assisted step. Public web searches use job and company queries.
 
 ```
  ┌──────────── Setup (once) ────────────┐      ┌──────────── Daily ────────────┐
- │ connect Claude → upload resume →      │      │ scrape → pre-filter → deep-fit │
- │ Claude interview → pick companies →   │ ───▶ │ → digest → tailored resumes →  │
+ │ choose AI → upload resume →      │      │ scrape → pre-filter → deep-fit │
+ │ AI interview → pick companies →   │ ───▶ │ → digest → tailored resumes →  │
  │ profile/ (config + resume + targets)  │      │ tracker                        │
  └───────────────────────────────────────┘      └────────────────────────────────┘
 ```
@@ -75,8 +75,8 @@ Jobi never saves anything by itself. Each change shows up as a card with **befor
 after**, and nothing happens until you click **Apply**. It follows the same honesty
 rules as the rest of the app (no invented skills or numbers), and it can only run a
 short, fixed list of safe commands (like the app's health check). If a problem needs
-more than that, Jobi writes a ready-to-paste message for a new Claude Code chat.
-Jobi uses Claude Opus 5.5; each answer shows what it cost.
+more than that, Jobi writes a ready-to-paste message for a coding assistant chat.
+Jobi uses your selected provider. Known Claude costs are shown; OpenAI costs are marked unavailable.
 
 ## Quick start
 
@@ -84,10 +84,10 @@ Jobi uses Claude Opus 5.5; each answer shows what it cost.
 
 | | What | Why |
 |---|---|---|
-| **Required** | A **Claude account** (Pro or Max), or an Anthropic API key | Claude reads jobs, scores them and tailors your resume |
+| **Required** | A **Claude or ChatGPT account**, or an Anthropic/OpenAI API key | Your selected AI reads jobs, scores them and tailors your resume |
 | **Required** | A Mac or Windows computer | The app runs locally; your data stays on it |
-| Installed for you | Python, Node.js, the resume builder, **Claude Code** | Setup's **Set up everything** button installs whatever is missing |
-| Optional | **Google Chrome** + the [Claude in Chrome](https://claude.ai/chrome) extension | Premium searches of company careers sites in your browser |
+| Installed for you | Python, Node.js and the resume builder | Setup's **Set up everything** button installs whatever is missing |
+| Optional | **Google Chrome**; Claude mode also needs [Claude in Chrome](https://claude.ai/chrome) and Claude Code | Browser searches of careers sites; OpenAI uses a separate read-only session |
 
 ### The easy way (no terminal)
 
@@ -117,22 +117,44 @@ Open **http://localhost:8766**. The first visit takes you to the **Setup** page:
 
 | Step | What happens |
 |---|---|
-| 1. Before you start | Lists everything the app needs. **Set up everything** installs what's missing (the resume builder, and Claude Code via Anthropic's official installer), then moves you on to sign in. Chrome and the Claude in Chrome extension are linked, since they can't be installed from the app. |
-| 2. Connect Claude | Sign in with your Claude account (default), **or** paste an Anthropic API key under Advanced (see below). |
-| 3. Your profile | One chat with Claude, mostly tap-to-answer options. It starts with "Do you have a resume?" — upload it right in the chat, or say no and Claude builds one with you (industry, experience, projects). Then three rounds: **About you** → a live mini-pipeline (scrape the job boards → apply your location/title rules → Claude rates the top candidates → shows the best with reasons) → **What the market asks** ("3 of the 8 roles I found ask for Kafka — have you used it?") → a second, sharper scan → **Sharpen**. |
+| 1. Before you start | Lists everything the app needs. **Set up everything** installs what's missing (including the resume builder; Claude Code is optional and installed separately for Claude login/browser search), then moves you on to sign in. Chrome and the Claude in Chrome extension are linked, since they can't be installed from the app. |
+| 2. Choose AI | Choose Claude or ChatGPT / OpenAI. Sign in or use the matching API key, then test the connection. Change this later in **Setup & AI**. |
+| 3. Your profile | One chat with your selected AI, mostly tap-to-answer options. It starts with "Do you have a resume?" — upload it right in the chat, or say no and the AI builds one with you (industry, experience, projects). Then three rounds: **About you** → a live mini-pipeline (scrape the job boards → apply your location/title rules → the AI rates the top candidates → shows the best with reasons) → **What the market asks** ("3 of the 8 roles I found ask for Kafka — have you used it?") → a second, sharper scan → **Sharpen**. |
 | 4. Companies | Pre-filled with the employers found during the scans (job boards already verified); trim, add, re-check. |
 | 5. Review & save | See the three generated YAML files, then save. |
 
-Then open **Today** and press **Find new jobs**.
+Then open **Today** and press **Find new jobs**. This runs the full search cycle:
+configured API boards, JSearch when connected, configured employer pages in Chrome,
+pre-filter, fit scoring, digest and tracker export. Employer pages run in small
+batches so one failure does not discard other results. The saved coverage report
+shows skipped, unavailable and failed sources; a partial run is never presented as
+complete. Browser searches use your connected AI account and can take several
+minutes per batch. No applications are submitted. The CLI `daily` command remains
+the shorter API-board cycle.
 
 Prefer the terminal? Run each step from the CLI instead:
 
 ```bash
-uv run job-pipeline auth      # connect Claude
+uv run job-pipeline auth      # choose and connect AI
 uv run job-pipeline setup     # the same questionnaire, in the terminal
 uv run job-pipeline doctor    # check everything is wired up
 uv run job-pipeline daily     # scrape → pre-filter → deep-fit → digest → tracker
 ```
+
+## Choosing ChatGPT / OpenAI
+
+In **Setup & AI → Choose AI**, select **ChatGPT / OpenAI**. Choose:
+
+- **Sign in with ChatGPT** to authorize this local app with your plan. Complete the browser login, then click **Test and use this connection**. Available models and limits depend on the account/workspace. Use **Load available models** to choose the main model and an optional faster parsing/screening model.
+- **OpenAI API key** for separately billed API access. Enter the key on Setup, select an available model and test it. It is stored in the gitignored `.env` file.
+
+The provider choice applies to onboarding, scoring, resume/letter generation, research, Jobi and browser search. Profiles, job history and Jobi's approval cards stay the same when you switch. Switching is blocked during active work. Existing Claude YAML model settings stay intact; OpenAI uses the main/fast model overrides from Setup.
+
+ChatGPT uses OpenAI's [open-source Sign in with ChatGPT flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), including browser consent, PKCE, verified identity and rotating tokens. The app stores credentials locally in `data/connections/chatgpt.json` (owner-only file permissions on Unix); they are never returned to the UI. Sign out from Setup to revoke the active session. Keep this local app bound to localhost.
+
+**Browser differences:** OpenAI uses app-controlled Google Chrome to read public careers pages. It does not control ChatGPT's extension or your signed-in tabs. Page reads and supported public Workday searches are allowed; applications, uploads and arbitrary form submissions are blocked. Login-only and unsupported sites may be unavailable. Claude retains its existing Claude in Chrome integration. Use **Test Chrome** in Setup to check the OpenAI browser.
+
+**Usage:** OpenAI token usage is recorded, but dollar costs are unknown. The app never reports these as zero. Use your provider's account usage controls; a nonzero monthly budget in **stop** mode blocks OpenAI calls because the app cannot enforce that dollar limit. **Warn** mode permits calls with unknown costs.
 
 ## Connecting Claude
 
@@ -185,7 +207,7 @@ profiles/<name>/            ONE PERSON'S data (gitignored) — written by Setup,
 examples/profile/           a complete fictional profile — read it to see every option
 prompts/                    the prompt templates (Jinja, rendered from your profile)
 job_pipeline/
-  llm/                      the one Claude interface: API-key client + Claude Code client
+  llm/                      shared AI interface: Anthropic, Claude Code, OpenAI and ChatGPT clients
   onboarding/               Setup: interview, resume intake, company/ATS discovery, writer
   scrapers/                 Greenhouse, Lever, Ashby, RemoteOK, JSearch + scrape filters
   scoring/                  pre-filter, deep-fit, rubric

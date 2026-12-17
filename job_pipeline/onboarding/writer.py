@@ -27,7 +27,7 @@ CONFIG_HEADER = """\
 # Pipeline config — written by the setup questionnaire. Edit freely.
 # `profile:` is who you are and what you want; everything else is pipeline
 # mechanics. Validated at startup, so a typo fails loudly.
-# Secrets and the Claude auth mode live in .env, not here.
+# Secrets and the AI connection live in .env, not here.
 """
 
 TARGETS_HEADER = """\

@@ -121,6 +121,18 @@ export const api = {
     }),
   exportProfileUrl: (slug: string, history = true) =>
     `${API_BASE}/api/profiles/${encodeURIComponent(slug)}/export?history=${history}`,
+  openaiAccounts: () => request<{ active: string; accounts: { id: string; label: string; connected: boolean }[] }>("/api/setup/openai/accounts"),
+  openaiLogin: (accountId: string) => request<ChatGPTLogin>("/api/setup/openai/login", {
+    method: "POST", body: JSON.stringify({ account_id: accountId }),
+  }),
+  openaiLoginStatus: () => request<ChatGPTLogin>("/api/setup/openai/login"),
+  openaiCancel: () => request<ChatGPTLogin>("/api/setup/openai/cancel", { method: "POST" }),
+  openaiLogout: () => request<{ ok: boolean; detail: string }>("/api/setup/openai/logout", { method: "POST" }),
+  openaiModels: (mode: AuthMode, apiKey: string, accountId: string) =>
+    request<{ models: { id: string; name: string }[] }>("/api/setup/openai/models", {
+      method: "POST", body: JSON.stringify({ mode, api_key: apiKey, account_id: accountId }),
+    }),
+  openaiBrowser: () => request<{ connected: boolean; detail: string }>("/api/setup/openai/browser"),
   /** Multipart upload — no JSON content-type, so not via `request`. */
   importProfile: async (file: File, name = ""): Promise<ProfileImportResult> => {
     const form = new FormData();
@@ -158,10 +170,11 @@ export const api = {
       body: JSON.stringify({ text }),
     }),
   setupLoginCancel: () => request<LoginStatus>("/api/setup/login/cancel", { method: "POST" }),
-  setupAuth: (mode: AuthMode, apiKey = "", oauthToken = "") =>
+  setupAuth: (mode: AuthMode, apiKey = "", oauthToken = "",
+    options: { model?: string; fast_model?: string; account_id?: string } = {}) =>
     request<AuthCheck>("/api/setup/auth", {
       method: "POST",
-      body: JSON.stringify({ mode, api_key: apiKey, oauth_token: oauthToken }),
+      body: JSON.stringify({ mode, api_key: apiKey, oauth_token: oauthToken, ...options }),
     }),
   /** Multipart upload — no JSON content-type, so not via `request`. */
   setupResume: async (file: File): Promise<SetupInterview> => {
@@ -598,4 +611,11 @@ export function openEventStream(
   });
   if (onError) es.onerror = onError;
   return es;
+}
+
+export interface ChatGPTLogin {
+  state: "idle" | "running" | "done" | "error";
+  message: string;
+  auth_url: string;
+  account_id: string;
 }

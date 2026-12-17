@@ -76,7 +76,7 @@ def _chrome_check() -> dict[str, Any]:
 
 COMMANDS: dict[str, Command] = {c.name: c for c in [
     Command("doctor", "Check the app's setup",
-            "Runs `job-pipeline doctor`: Python, Node, resume renderer, UI deps, Claude "
+            "Runs `job-pipeline doctor`: Python, Node, resume renderer, UI deps, AI "
             "auth, profile and resume. Read-only.",
             "job-pipeline doctor", _doctor),
     Command("install_renderer", "Reinstall the resume renderer",
@@ -90,9 +90,8 @@ COMMANDS: dict[str, Command] = {c.name: c for c in [
             "Runs `claude --version`. Confirms the Claude Code CLI is installed and runs.",
             "claude --version", _claude_version),
     Command("chrome_check", "Test the Chrome connection",
-            "Starts a tiny Claude Code session with Chrome and asks the Claude in Chrome "
-            "extension for its tabs. Tells whether premium (Chrome) searches can run.",
-            "claude --chrome (connection test)", _chrome_check),
+            "Tests the selected provider’s Chrome connection. Read-only.",
+            "browser connection test", _chrome_check),
 ]}
 
 

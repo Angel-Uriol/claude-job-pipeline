@@ -28,6 +28,7 @@ export type Source =
   | "remoteok"
   | "jsearch"
   | "chrome_claude"
+  | "chrome_openai"
   | "manual";
 
 export type LocationFilter = "preferred" | "remote" | "preferred_or_remote" | "all";
@@ -329,7 +330,7 @@ export interface FilterState {
 
 // ===== setup (first-run questionnaire) =====
 
-export type AuthMode = "api_key" | "claude_code";
+export type AuthMode = "api_key" | "claude_code" | "openai_api" | "chatgpt";
 
 export interface MarketJob {
   company: string;
@@ -386,6 +387,8 @@ export interface SetupStatus {
     mode: AuthMode;
     connected: boolean;
     api_key_preview: string;
+    openai_model: string;
+    openai_fast_model: string;
     cli: { cli_found: boolean; cli_path: string | null; oauth_token_env: boolean };
   };
   interview: SetupInterview;
@@ -513,6 +516,9 @@ export interface TodayWaiting {
 }
 
 export interface BudgetStatus {
+  provider: "claude" | "openai";
+  cost_complete: boolean;
+  usage_url: string;
   spent_usd: number;
   budget_usd: number;
   mode: "warn" | "stop";
@@ -530,7 +536,19 @@ export interface PrivacyInventory {
   pinned: boolean;
 }
 
+export interface SearchReport {
+  status: "running" | "complete" | "partial";
+  started_at: string;
+  finished_at: string | null;
+  new_jobs: number;
+  reviewed_sources?: number;
+  source_count?: number;
+  sources: { name: string; url?: string; status: string; detail?: string }[];
+  stages: Record<string, { status: string; detail?: string }>;
+}
+
 export interface TodayResponse {
+  last_search?: SearchReport | null;
   matches: TodayMatch[];
   waiting: TodayWaiting[];
   total_open: number;

@@ -27,11 +27,11 @@ export default function PipelinePanel({ running, lastEvent, onRun }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => onRun("daily")}
+          onClick={() => onRun("full-search")}
           disabled={isBusy}
           className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          ▶ Run daily
+          ▶ Full search
         </button>
 
         <button
@@ -49,14 +49,14 @@ export default function PipelinePanel({ running, lastEvent, onRun }: Props) {
           onClick={() => {
             if (
               window.confirm(
-                "Run your queued ✨ premium searches now?\n\nClaude will control Chrome on this computer to browse the companies' careers sites (read-only — it never logs in, applies or fills forms). It uses many more tokens than a regular scrape and can take several minutes per company.",
+                "Run your queued ✨ premium searches now?\n\nYour selected AI will use Chrome on this computer to browse the companies' careers sites (read-only — it never logs in, applies or fills forms). It uses many more tokens than a regular scrape and can take several minutes per company.",
               )
             ) {
               onRun("premium");
             }
           }}
           disabled={isBusy}
-          title="Run queued premium searches: Claude in Chrome browses companies' own careers sites. Queue companies on Setup → Companies."
+          title="Run queued premium searches: your selected AI provider browses companies' own careers sites. Queue companies on Setup → Companies."
           className="rounded-lg border border-fuchsia-300 bg-fuchsia-50 px-4 py-2 text-sm font-semibold text-fuchsia-700 transition hover:bg-fuchsia-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-fuchsia-500/30 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:hover:bg-fuchsia-500/25"
         >
           ✨ Premium search

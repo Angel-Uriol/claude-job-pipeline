@@ -1,6 +1,6 @@
 // My info → Profile: edit who you are and what you want, without YAML.
 // Saves the `profile:` block of config.yaml via PUT /api/profile (validated,
-// previous file kept as config.yaml.bak). Everything here goes into Claude's
+// previous file kept as config.yaml.bak). Everything here goes into AI's
 // scoring and search prompts.
 
 "use client";
@@ -17,7 +17,7 @@ interface TargetFunction { name: string; tier: Tier; notes: string }
 interface ProfileInfo {
   name: string; email: string; phone: string; linkedin: string; location: string;
   headline: string; years_experience: number; work_authorization: string;
-  needs_sponsorship: boolean; target_levels: string[]; target_functions: TargetFunction[];
+  needs_sponsorship: boolean | null; target_levels: string[]; target_functions: TargetFunction[];
   must_have_skills: string[]; preferred_skills: string[]; excluded_titles: string[];
   max_years_required: number; location_preference: string; salary_floor: string;
   highlights: string[]; honest_gaps: string[]; deal_breakers: string[]; dream_companies: string[];
@@ -100,7 +100,7 @@ export default function ProfilePage() {
         <MyInfoTabs active="profile" />
       </div>
       <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-        Claude uses this to find and score jobs for you. Be honest — it only helps you.
+        AI uses this to find and score jobs for you. Be honest — it only helps you.
       </p>
 
       <div className="mt-6 space-y-6">
@@ -116,10 +116,14 @@ export default function ProfilePage() {
               onChange={(e) => set("years_experience", Number(e.target.value) || 0)} />
           </Field>
           <Field label="Work authorization" hint='In your words, e.g. "US citizen" or "H-1B"'>{text("work_authorization")}</Field>
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
-            <input type="checkbox" checked={p.needs_sponsorship} onChange={(e) => set("needs_sponsorship", e.target.checked)} className="accent-indigo-600" />
-            I need visa sponsorship
-          </label>
+          <Field label="Visa sponsorship">
+            <select className={INPUT} value={p.needs_sponsorship == null ? "unknown" : String(p.needs_sponsorship)}
+              onChange={(e) => set("needs_sponsorship", e.target.value === "unknown" ? null : e.target.value === "true")}>
+              <option value="unknown">Not confirmed</option>
+              <option value="true">Required</option>
+              <option value="false">Not required</option>
+            </select>
+          </Field>
         </section>
 
         <section className={`${CARD} space-y-4`}>
@@ -159,7 +163,7 @@ export default function ProfilePage() {
         <section className={`${CARD} space-y-4`}>
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">Your story</h2>
           <Field label="Highlights" hint="Your best work, with real numbers. One per line.">{lines("highlights")}</Field>
-          <Field label="Honest gaps" hint="Skills you haven't used for real yet. Claude won't claim them.">{lines("honest_gaps")}</Field>
+          <Field label="Honest gaps" hint="Skills you haven't used for real yet. AI won't claim them.">{lines("honest_gaps")}</Field>
         </section>
       </div>
 

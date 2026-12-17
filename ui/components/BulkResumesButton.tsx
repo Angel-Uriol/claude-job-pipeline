@@ -215,9 +215,9 @@ export default function BulkResumesButton({
                     ? ` (score ≥ ${preview.min_score})`
                     : ""}{" "}
                   should get a fresh resume. {preview.count} total eligible.
-                  Each one is tailored by Claude — summary + bullets honestly
+                  Each one is tailored by AI — summary + bullets honestly
                   rewritten for the role, numbers preserved (~10s and a few
-                  cents per file; falls back to the base resume if Claude is
+                  cents per file; falls back to the base resume if AI is
                   unavailable).
                 </p>
 

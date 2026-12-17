@@ -25,6 +25,8 @@ os.environ["JOB_PIPELINE_AUTH_MODE"] = "api_key"
 os.environ["JOB_PIPELINE_USAGE_FILE"] = str(
     Path(tempfile.mkdtemp(prefix="jp-usage-")) / "usage.jsonl")
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["OPENAI_API_KEY"] = ""
+os.environ["JOB_PIPELINE_CHATGPT_ACCOUNT_ID"] = ""
 
 from job_pipeline import paths  # noqa: E402
 

@@ -110,11 +110,13 @@ def register_profile_routes(app: FastAPI) -> None:
                                              name=name or None)
             result["mode"] = "restore"
             return dict(result)
-        # Not one of our exports: let Claude read it and pre-fill a new profile.
+        # Not one of our exports: let the selected AI read it and pre-fill a new profile.
         try:
             llm = build_llm()
         except LLMError as e:
-            raise HTTPException(503, f"Importing a free-form JSON file needs Claude: {e}") from e
+            raise HTTPException(
+                503, f"Importing a free-form JSON file needs an AI connection: {e}"
+            ) from e
         try:
             result = await asyncio.to_thread(
                 profiles.smart_import, data, llm=llm, model=LLMSettings().smart_model,

@@ -257,3 +257,43 @@ def test_out_of_steps_search_is_salvaged(monkeypatch: pytest.MonkeyPatch) -> Non
     assert '"partial"' in text and cost == pytest.approx(0.02)
     assert calls[1].resume == "sess-1" and calls[1].allowed_tools == []
     assert "mcp__claude-in-chrome__navigate" in calls[1].disallowed_tools
+
+
+def test_openai_queue_uses_openai_import_source(env: Any, monkeypatch: pytest.MonkeyPatch):
+    from job_pipeline.config import Secrets
+    from job_pipeline.models import Source
+
+    cfg, store = env
+    _queue()
+    monkeypatch.setattr(chrome_runner, "load_secrets", lambda: Secrets(
+        JOB_PIPELINE_AUTH_MODE="openai_api", OPENAI_API_KEY="fake"))
+    monkeypatch.setattr(chrome_runner, "run_premium", lambda *args, **kwargs: {
+        "jobs": [JOB], "notes": "Observed page", "cost": None, "pages_visited": 1})
+    monkeypatch.setattr(chrome_runner, "_plan_used", lambda: pytest.fail("Claude usage called"))
+    result = chrome_runner.run_pending_premium(cfg, store, profile="angel")
+    assert result["imported"] == 1
+    assert store.jobs[0].source == Source.CHROME_OPENAI
+
+
+def test_browser_reimport_preserves_identity_and_scoring(env: Any, tmp_path: Path) -> None:
+    import json
+
+    from job_pipeline.importers.chrome_claude import import_chrome_claude_jsonl
+    from job_pipeline.models import Job, Source, Verdict
+
+    _, store = env
+    store.upsert(Job(company="Public Health", title="Research Intern", job_id="123",
+                     team="Original department", url="https://health.example/jobs/123",
+                     description="Original", source=Source.CHROME_OPENAI,
+                     location="Berkeley", discovered_at="2026-12-14T00:00:00+00:00",
+                     fit_score=8.0, fit_verdict=Verdict.APPLY, resume_path="resume.docx"))
+    file = tmp_path / "browser.jsonl"
+    file.write_text(json.dumps({"company": "Public Health", "title": "Research Intern",
+        "job_id": "invented-different-id", "team": "Another department label",
+        "url": "https://health.example/jobs/123", "description": "Updated posting"}))
+    stats = import_chrome_claude_jsonl(file, store, source=Source.CHROME_OPENAI)
+    assert stats.updated == 1 and stats.inserted == 0 and len(store.jobs) == 1
+    job = store.jobs[0]
+    assert job.job_id == "123" and job.team == "Original department"
+    assert job.fit_score == 8.0 and job.resume_path == "resume.docx"
+    assert job.description == "Updated posting"

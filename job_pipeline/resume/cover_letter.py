@@ -29,7 +29,7 @@ from .validator import validate_docx
 
 _NODE_DIR = Path(__file__).resolve().parent / "node"
 _SCRIPT = _NODE_DIR / "cover_letter.js"
-DESCRIPTION_CHARS = 6000
+DESCRIPTION_CHARS = 12000
 
 
 class LetterParagraph(BaseModel):
@@ -54,7 +54,8 @@ def build_prompt(template: str, job: Job, evidence: dict[str, str]) -> str:
     lines = "\n".join(f"- {k}: {v}" for k, v in evidence.items()) or "(none)"
     return (
         template.replace("{company}", job.company)
-        .replace("{job_title}", job.title)
+        .replace("{job_title}", job.title + (f"\nPreferred team/assignment: {job.team}"
+                                           if job.team else ""))
         .replace("{job_description}", (job.description or "")[:DESCRIPTION_CHARS])
         .replace("{evidence}", lines)
     )

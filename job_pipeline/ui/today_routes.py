@@ -156,7 +156,10 @@ def register_today_routes(app: FastAPI) -> None:
 
     @app.get("/api/today")
     async def today() -> dict[str, Any]:
-        data = build_today(load_config(config_file()))
+        cfg = load_config(config_file())
+        data = build_today(cfg)
+        from ..full_search import read_report
+        data["last_search"] = read_report(cfg)
         data["budget"] = budget_status()
         return data
 

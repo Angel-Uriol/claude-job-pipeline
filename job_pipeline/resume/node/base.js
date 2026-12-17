@@ -71,6 +71,7 @@ function nameLine(header) {
   // Master §9: centered, bold, dark blue.
   return new Paragraph({
     alignment: AlignmentType.CENTER,
+    keepNext: true,
     spacing: { after: 60 },
     children: [
       new TextRun({
@@ -122,6 +123,7 @@ function sectionHeading(text) {
   // bottom border. The single-pixel border under each section is the
   // visual anchor of the resume.
   return new Paragraph({
+    keepNext: true,
     spacing: { before: 200, after: 60 },
     border: {
       bottom: { color: DARK_BLUE, space: 1, style: BorderStyle.SINGLE, size: 6 },
@@ -146,23 +148,27 @@ function summaryParagraph(text) {
 }
 
 function experienceHeader(exp) {
-  // Title · company on the left; dates right-tabbed to the page edge.
+  // Give long role/company names their own line; dates sit with the location.
   return new Paragraph({
+    keepNext: true,
     spacing: { before: 80, after: 20 },
     tabStops: [{ type: TabStopType.RIGHT, position: TabStopPosition.MAX }],
     children: [
       new TextRun({ text: exp.title, bold: true, font: FONT, size: FONT_SIZE }),
       makeRun(`  ·  ${exp.company}`),
-      makeRun(`\t${exp.start} – ${exp.end}`, { italics: true }),
     ],
   });
 }
 
 function experienceSubheader(exp) {
-  if (!exp.location) return null;
+  const dates = [exp.start, exp.end].filter(Boolean).join(" – ");
+  if (!exp.location && !dates) return null;
   return new Paragraph({
+    keepNext: true,
     spacing: { after: 60 },
-    children: [makeRun(exp.location, { italics: true })],
+    tabStops: [{ type: TabStopType.RIGHT, position: TabStopPosition.MAX }],
+    children: [makeRun(exp.location || "", { italics: true }),
+      makeRun(dates ? `\t${dates}` : "", { italics: true })],
   });
 }
 
@@ -176,6 +182,7 @@ function bulletParagraph(text) {
 
 function projectHeader(project) {
   return new Paragraph({
+    keepNext: true,
     spacing: { before: 80, after: 20 },
     children: [
       new TextRun({ text: project.title, bold: true, font: FONT, size: FONT_SIZE }),
@@ -205,6 +212,7 @@ function educationHonors(edu) {
   // into Education line").
   if (!edu.honors) return null;
   return new Paragraph({
+    keepLines: true,
     spacing: { after: 30 },
     children: [makeRun(edu.honors, { italics: true })],
   });

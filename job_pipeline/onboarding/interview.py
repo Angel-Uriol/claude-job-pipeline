@@ -599,6 +599,8 @@ def _advance_after_round(state: InterviewState, wrap_up: str) -> None:
 def draft_to_profile_dict(draft: ProfileDraft) -> dict[str, Any]:
     """Draft -> the `profile:` mapping of config.yaml (pipeline-only fields removed)."""
     d = draft.model_dump(exclude_none=True)
+    # Unknown is not the same as confirmed no sponsorship.
+    d["needs_sponsorship"] = draft.needs_sponsorship
     for k in ("location_tokens", "allow_remote", "excluded_companies", "industry",
               "search_keywords", "experience_entries", "projects", "education",
               "remote_country", "search_locations", "resume_location"):

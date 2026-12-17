@@ -10,6 +10,8 @@ from __future__ import annotations
 import getpass
 import sys
 import textwrap
+import time
+import webbrowser
 from pathlib import Path
 
 from .. import paths
@@ -56,14 +58,40 @@ def run_auth(mode: str | None = None) -> int:
     print(f"Current mode: {current.auth_mode}"
           + (f" (key {mask(current.anthropic_api_key)})" if current.anthropic_api_key else ""))
     if mode is None:
-        print("\nHow should this tool talk to Claude?\n"
+        print("\nWhich AI connection should this tool use?\n"
               "  1) Anthropic API key   (recommended)\n"
-              "  2) My Claude Code login (uses your local `claude` CLI)\n")
-        choice = input("Choose 1 or 2 [1]: ").strip() or "1"
-        mode = "claude_code" if choice == "2" else "api_key"
+              "  2) My Claude Code login (uses your local `claude` CLI)\n"
+              "  3) OpenAI API key\n"
+              "  4) Sign in with ChatGPT\n")
+        choice = input("Choose 1–4 [1]: ").strip() or "1"
+        mode = {"2": "claude_code", "3": "openai_api", "4": "chatgpt"}.get(choice, "api_key")
 
     values = {"JOB_PIPELINE_AUTH_MODE": mode}
-    if mode == "api_key":
+    if mode == "openai_api":
+        key = getpass.getpass("OpenAI API key (Enter keeps the saved key): ").strip()
+        if key:
+            values["OPENAI_API_KEY"] = key
+        elif not current.openai_api_key:
+            print("No OpenAI API key saved.")
+            return 1
+    elif mode == "chatgpt":
+        from . import chatgpt_login
+
+        saved = chatgpt_login.accounts()
+        for account in saved["accounts"]:
+            print(f"{account['id']}: {account['label']}")
+        account_id = input("Saved account ID, or Enter to add an account: ").strip()
+        login = chatgpt_login.start(account_id)
+        print("Continue in your browser: " + login["auth_url"])
+        webbrowser.open(login["auth_url"])
+        while login["state"] == "running":
+            time.sleep(1)
+            login = chatgpt_login.status()
+        if login["state"] != "done":
+            print(login["message"])
+            return 1
+        values["JOB_PIPELINE_CHATGPT_ACCOUNT_ID"] = login["account_id"]
+    elif mode == "api_key":
         key = getpass.getpass("Paste your Anthropic API key (input hidden; Enter keeps the "
                               "saved one): ").strip()
         if key:
@@ -78,10 +106,18 @@ def run_auth(mode: str | None = None) -> int:
         token = getpass.getpass("setup-token (input hidden; Enter to skip): ").strip()
         if token:
             values["CLAUDE_CODE_OAUTH_TOKEN"] = token
-    set_env_values(values)
+    if mode in {"openai_api", "chatgpt"}:
+        values["JOB_PIPELINE_OPENAI_MODEL"] = input(
+            f"OpenAI model [{current.openai_model}]: ").strip() or current.openai_model
+    from ..config import Secrets
 
+    candidate = Secrets(**{**current.model_dump(by_alias=True), **values})
     print("Checking the connection …")
-    info = self_check(_models().fast_model)
+    info = self_check(_models().fast_model, candidate)
+    if info["ok"]:
+        set_env_values(values)
+        if mode == "chatgpt":
+            chatgpt_login.select(values["JOB_PIPELINE_CHATGPT_ACCOUNT_ID"])
     print(("OK — " if info["ok"] else "FAILED — ") + info["detail"])
     return 0 if info["ok"] else 1
 
@@ -89,7 +125,7 @@ def run_auth(mode: str | None = None) -> int:
 def _print_message(m: Message) -> None:
     if m.role != "assistant":
         return
-    print("\nClaude: " + textwrap.fill(m.text, width=88, subsequent_indent="        "))
+    print("\nAssistant: " + textwrap.fill(m.text, width=88, subsequent_indent="        "))
     for j in m.jobs:
         print(f"   • {j['title']} — {j['company']}")
     for i, opt in enumerate(m.options, 1):

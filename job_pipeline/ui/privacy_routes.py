@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from .. import paths, profiles
 from ..config import load_secrets
 
-SECRET_KEYS = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "JSEARCH_API_KEY")
+SECRET_KEYS = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "JSEARCH_API_KEY")
 
 
 class DeleteBody(BaseModel):
@@ -45,7 +45,8 @@ def inventory() -> dict[str, Any]:
         "folders": [{"path": str(f), "exists": f.exists(), "bytes": _size(f)} for f in folders],
         "keys": [k for k, v in (("ANTHROPIC_API_KEY", s.anthropic_api_key),
                                 ("CLAUDE_CODE_OAUTH_TOKEN", s.claude_code_oauth_token),
-                                ("JSEARCH_API_KEY", s.jsearch_api_key)) if v],
+                                ("JSEARCH_API_KEY", s.jsearch_api_key),
+                                ("OPENAI_API_KEY", s.openai_api_key)) if v],
         "pinned": paths.pinned_profile_dir() is not None,
     }
 
@@ -77,6 +78,11 @@ def register_privacy_routes(app: FastAPI) -> None:
     async def delete_all(body: DeleteBody) -> dict[str, Any]:
         if body.confirm != "DELETE":
             raise HTTPException(400, 'Type DELETE (in capitals) to confirm.')
+        from ..onboarding import chatgpt_login
+
+        if (getattr(app.state, "jobi_busy", False) or
+                chatgpt_login.status()["state"] == "running"):
+            raise HTTPException(409, "Wait for Jobi or sign-in to finish first.")
         if app.state.pipeline_state.running is not None:
             raise HTTPException(409, "A search is running — wait for it to finish first.")
         async with app.state.lock:

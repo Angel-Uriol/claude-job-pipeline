@@ -2,7 +2,7 @@
 // Saves resume_content.yaml via PUT /api/resume. Bullet ids stay stable (the
 // tailorer merges by id); new bullets get the next free id on the server.
 // If you add a number that wasn't there before, you're asked to double-check
-// it first — Claude never invents numbers, so the ones here must be real.
+// it first — AI never invents numbers, so the ones here must be real.
 
 "use client";
 
@@ -128,7 +128,7 @@ export default function ResumePage() {
         <MyInfoTabs active="resume" />
       </div>
       <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-        Every tailored resume is built from these facts. Claude may reword them for a job, but never adds
+        Every tailored resume is built from these facts. AI may reword them for a job, but never adds
         anything that isn&apos;t here.
       </p>
 

@@ -9,7 +9,7 @@ import TabNav from "@/components/TabNav";
 
 export const metadata: Metadata = {
   title: "Job Pipeline",
-  description: "Local, Claude-powered job-search dashboard",
+  description: "Local, AI-powered job-search dashboard",
 };
 
 // Runs BEFORE first paint to set the theme class — no flash of the wrong

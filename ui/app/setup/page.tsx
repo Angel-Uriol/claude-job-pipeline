@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import OpenAIConnection from "@/components/OpenAIConnection";
 import MadeBy from "@/components/MadeBy";
 import ProfileChat from "@/components/ProfileChat";
 import { ApiError, api } from "@/lib/api";
@@ -31,7 +32,7 @@ type Step = 0 | 1 | 2 | 3 | 4;
 
 const STEPS: { n: Step; label: string }[] = [
   { n: 0, label: "Get ready" },
-  { n: 1, label: "Connect Claude" },
+  { n: 1, label: "Choose AI" },
   { n: 2, label: "Your profile" },
   { n: 3, label: "Companies" },
   { n: 4, label: "Review & save" },
@@ -52,8 +53,8 @@ function errText(e: unknown): string {
 
 /** Pick the first step that still needs doing. */
 function firstOpenStep(s: SetupStatus, checks: SystemCheck[]): Step {
-  if (checks.some((c) => !c.ok && c.group === "required")) return 0;
-  if (!s.auth.connected) return checks.every((c) => c.ok) ? 1 : 0;
+  if (checks.some((c) => !c.ok && c.blocks)) return 0;
+  if (!s.auth.connected) return 1;
   const iv = s.interview;
   if (!iv.done) return 2;
   if (iv.companies.length === 0 || !iv.companies.some((c) => c.platform !== undefined)) return 3;
@@ -98,8 +99,8 @@ export default function SetupPage() {
     <main className="mx-auto w-full max-w-3xl px-4 py-8">
       <h1 className="text-2xl font-bold tracking-tight">Set up your job search</h1>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Everything stays on this machine in <code>{status.profile_dir}</code>. Claude only sees what
-        it needs for each step.
+        Your files are saved in <code>{status.profile_dir}</code>. Your chosen AI provider receives
+        the profile and job details needed for each feature.
       </p>
 
       <MadeBy />
@@ -273,9 +274,9 @@ function InstallStep({
   const all = checks ?? [];
   const required = all.filter((c) => c.group === "required");
   const chrome = all.filter((c) => c.group === "chrome");
-  const installable = all.filter((c) => c.installable);
+  const installable = all.filter((c) => c.installable && c.blocks);
   const blocking = all.some((c) => !c.ok && c.blocks);
-  const allReady = checks !== null && required.every((c) => c.ok);
+  const allReady = checks !== null && required.every((c) => c.ok || !c.blocks);
 
   return (
     <section className={CARD}>
@@ -286,9 +287,9 @@ function InstallStep({
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {[
-          ["👤", "A Claude account", "Claude Pro or Max. Or an Anthropic API key if you prefer pay-as-you-go."],
+          ["👤", "Your choice of AI", "Connect Claude or ChatGPT, or use an Anthropic or OpenAI API key."],
           ["💻", "This computer", "Mac or Windows. The app runs here, and your data stays here."],
-          ["🌐", "Chrome (optional)", "Google Chrome + the Claude in Chrome extension, for premium searches."],
+          ["🌐", "Chrome (optional)", "Google Chrome for browser searches. Claude also needs its Chrome extension."],
         ].map(([icon, title, text]) => (
           <div key={title} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
             <p className="text-sm font-semibold">
@@ -306,7 +307,7 @@ function InstallStep({
           </p>
           <p className="text-xs text-slate-600 dark:text-slate-300">
             {allReady
-              ? "Next: sign in with your Claude account."
+              ? "Next: choose Claude or OpenAI."
               : "Installs what's missing below (takes a minute or two), then takes you to sign in."}
           </p>
         </div>
@@ -394,7 +395,25 @@ function DemoOffer() {
 
 // ===== step 1: connect Claude =====
 
-function AuthStep({
+function AuthStep(props: Parameters<typeof ClaudeAuthStep>[0]) {
+  const [provider, setProvider] = useState(
+    ["chatgpt", "openai_api"].includes(props.status.auth.mode) ? "openai" : "claude",
+  );
+  return <div className="space-y-4">
+    <div className={CARD}>
+      <h2 className="text-lg font-semibold">Choose your AI provider</h2>
+      <p className="mt-1 text-sm text-slate-500">Use Claude or OpenAI for your profile, scores, documents, research and Jobi. Your saved jobs and tracker stay with you when you switch.</p>
+      <div className="mt-4 flex gap-3">
+        <button className={provider === "claude" ? BTN : BTN_GHOST} onClick={() => setProvider("claude")}>Claude</button>
+        <button className={provider === "openai" ? BTN : BTN_GHOST} onClick={() => setProvider("openai")}>ChatGPT / OpenAI</button>
+      </div>
+      <p className="mt-3 text-xs text-slate-500">Active: {props.status.auth.connected ? props.status.auth.mode.replaceAll("_", " ") : "No connection"}. A switch takes effect after its connection test succeeds.</p>
+    </div>
+    {provider === "openai" ? <OpenAIConnection {...props} /> : <ClaudeAuthStep {...props} />}
+  </div>;
+}
+
+function ClaudeAuthStep({
   status,
   onError,
   onDone,
@@ -407,7 +426,7 @@ function AuthStep({
 }) {
   // New users start with "Sign in with Claude" (their Claude account); an
   // Anthropic API key is the advanced option. A saved choice is kept.
-  const [mode, setMode] = useState<AuthMode>(status.auth.connected ? status.auth.mode : "claude_code");
+  const [mode, setMode] = useState<AuthMode>(status.auth.mode === "api_key" ? "api_key" : "claude_code");
   const [installing, setInstalling] = useState(false);
   const [key, setKey] = useState("");
   const [token, setToken] = useState("");
@@ -870,9 +889,9 @@ function CompaniesStep({
     <section className={CARD}>
       <h2 className="text-lg font-semibold">Target companies</h2>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Claude suggests employers that fit your profile. Uncheck any you don&apos;t want, add your own,
+        Your AI suggests employers that fit your profile. Uncheck any you don&apos;t want, add your own,
         then we check which have a public job board we can scrape directly. The rest get a ready-made
-        Chrome Claude search prompt in your daily digest.
+        browser search prompt in your daily digest.
       </p>
 
       {companies.length === 0 ? (
@@ -882,7 +901,7 @@ function CompaniesStep({
           disabled={busy !== null}
           onClick={() => void run("suggest", api.setupSuggestCompanies)}
         >
-          {busy === "suggest" ? "Asking Claude…" : "Suggest companies"}
+          {busy === "suggest" ? "Finding companies…" : "Suggest companies"}
         </button>
       ) : (
         <>
@@ -906,7 +925,7 @@ function CompaniesStep({
                       </span>
                     ) : c.platform === null ? (
                       <span className="rounded bg-amber-100 px-1.5 text-[10px] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                        no public board → Chrome Claude
+                        no public board → browser search
                       </span>
                     ) : null}
                   </div>
@@ -943,7 +962,7 @@ function CompaniesStep({
               disabled={busy !== null}
               onClick={() => void run("suggest", api.setupSuggestCompanies)}
             >
-              {busy === "suggest" ? "Asking Claude…" : "Re-suggest"}
+              {busy === "suggest" ? "Finding companies…" : "Re-suggest"}
             </button>
             {verified && (
               <button type="button" className={BTN_GHOST} onClick={onNext}>
@@ -1000,10 +1019,10 @@ function PremiumSearch({
         ✨ Premium search <span className="rounded bg-violet-200/70 px-1.5 text-[10px] dark:bg-violet-500/20">optional</span>
       </div>
       <p className="mt-1 text-xs text-violet-900/80 dark:text-violet-100/80">
-        The app launches Claude, which opens each company&apos;s own careers site in your Chrome and
+        The app uses your selected AI provider to read each company&apos;s own careers site and
         searches it like a person would (read-only: it never logs in, applies or fills forms) — the most thorough and up-to-date search, and the only way to cover companies without
         a public job board. It <b>uses many more tokens</b> than the regular scrape and needs
-        <b> permission to control Chrome on your computer</b> (the Claude in Chrome extension).
+        <b> Google Chrome on your computer</b>. Claude uses its extension; OpenAI uses a separate read-only browser session.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {candidates.map((c) => {
@@ -1027,7 +1046,7 @@ function PremiumSearch({
       </div>
       {queued ? (
         <div className="mt-3 space-y-3 text-xs text-violet-900 dark:text-violet-100">
-          <p>✓ Queued. The app can run it for you — Claude opens and controls Chrome:</p>
+          <p>✓ Queued. The app can run it with your selected provider:</p>
           {usageText && <p className="rounded bg-white/70 px-2 py-1.5 dark:bg-slate-900/60">🔋 {usageText}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <button

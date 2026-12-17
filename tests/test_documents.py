@@ -54,10 +54,13 @@ def test_numbers_not_on_the_resume_are_flagged() -> None:
 def test_prompt_contains_only_evidence_and_job() -> None:
     from job_pipeline.resume.cover_letter import build_prompt
 
-    job = _make_job(company="Acme", title="Backend Engineer", description="Build APIs.")
+    job = _make_job(company="Acme", title="Backend Engineer", description="Build APIs.", team=None)
     prompt = build_prompt("{company}|{job_title}|{job_description}|{evidence}", job,
                           {"highlight-1": "Shipped X"})
     assert prompt == "Acme|Backend Engineer|Build APIs.|- highlight-1: Shipped X"
+    job.team = "Public Health Office"
+    assert "Preferred team/assignment: Public Health Office" in build_prompt(
+        "{job_title}", job, {})
 
 
 @pytest.mark.skipif(not NODE_READY, reason="needs node + docx installed")

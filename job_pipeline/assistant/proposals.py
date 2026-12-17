@@ -327,10 +327,11 @@ def propose_action(kind: Kind, title: str, reason: str, payload: dict[str, Any] 
         if not names:
             raise ProposalError("Name at least one company for the Chrome search.")
         payload = {"companies": names[:10]}
-        warnings.append("Needs the Claude in Chrome extension connected to Claude Code. "
-                        "Uses your Claude plan/credits while it browses.")
+        warnings.append("Uses your selected AI account and its browser connection. "
+                        "Browser searches can take several minutes and use plan/API credits.")
     if kind == "start_search":
-        warnings.append("Scores new jobs with Claude (capped by 'max jobs per run').")
+        warnings.append("Searches configured boards and employer pages, then scores new jobs "
+                        "with your selected AI (capped by 'max jobs per run').")
     return _store(Proposal(id="", kind=kind, title=title, summary=reason, payload=payload,
                            warnings=warnings))
 
@@ -392,7 +393,8 @@ def _apply(p: Proposal, config_path: Path) -> dict[str, Any]:
         return {"message": "Search settings saved.", "changed": "settings"}
 
     if p.kind == "start_search":
-        return {"message": "Starting a search for new jobs…", "client_action": {"run": "daily"}}
+        return {"message": "Starting a search for new jobs…",
+                "client_action": {"run": "full-search"}}
 
     if p.kind == "start_premium_search":
         from ..chrome_queue import ChromeQueue

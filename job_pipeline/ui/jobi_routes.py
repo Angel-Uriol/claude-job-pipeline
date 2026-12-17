@@ -68,8 +68,8 @@ def register_jobi_routes(app: FastAPI) -> None:
 
     @app.post("/api/jobi/chat")
     async def jobi_chat(body: ChatBody) -> StreamingResponse:
-        if app.state.jobi_busy:
-            raise HTTPException(409, "Jobi is still answering the last message.")
+        if app.state.jobi_busy or app.state.lock.locked():
+            raise HTTPException(409, "Wait for the current operation before asking Jobi.")
         app.state.jobi_busy = True
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
@@ -85,9 +85,10 @@ def register_jobi_routes(app: FastAPI) -> None:
             except LLMError as e:
                 agent.append_history("assistant", f"⚠️ {e}")
                 emit({"type": "error", "text": str(e)})
-            except Exception as e:  # noqa: BLE001 - never leave the chat hanging
-                emit({"type": "error", "text": f"Something went wrong: {e}"})
+            except Exception:  # noqa: BLE001 - never expose provider credentials
+                emit({"type": "error", "text": "The answer failed. Check your connection."})
             finally:
+                loop.call_soon_threadsafe(setattr, app.state, "jobi_busy", False)
                 loop.call_soon_threadsafe(queue.put_nowait, None)
 
         async def stream() -> AsyncIterator[bytes]:
@@ -100,7 +101,9 @@ def register_jobi_routes(app: FastAPI) -> None:
                     yield (json.dumps(event, default=str) + "\n").encode()
                 await task
             finally:
-                app.state.jobi_busy = False
+                # The worker owns busy state even if the browser disconnects.
+                if not task.done():
+                    await asyncio.shield(task)
 
         return StreamingResponse(stream(), media_type="application/x-ndjson")
 

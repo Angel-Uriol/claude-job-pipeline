@@ -4,7 +4,7 @@
 // and history (Discover inbox, tracker of what was applied to, resumes).
 // Here you can create, switch, rename, export (JSON) and import profiles.
 // Importing one of our exports restores it exactly; importing any other
-// JSON about a person lets Claude pre-fill a new profile's setup chat.
+// JSON about a person lets AI pre-fill a new profile's setup chat.
 
 "use client";
 
@@ -153,7 +153,7 @@ export default function ProfilesPage() {
           <h2 className="font-semibold">Import from JSON</h2>
           <p className="mt-1 text-xs text-slate-500">
             A profile exported from this app is restored exactly. Any other JSON about a person
-            (resume export, notes) — Claude reads it and pre-fills the setup chat.
+            (resume export, notes) — AI reads it and pre-fills the setup chat.
           </p>
           <div
             className="mt-3 rounded-xl border-2 border-dashed border-slate-300 p-4 text-center dark:border-slate-700"

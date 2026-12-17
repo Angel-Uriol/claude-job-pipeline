@@ -56,7 +56,8 @@ class ImportStats:
 
 
 def import_chrome_claude_jsonl(
-    path: Path, store: JobStore, *, tracked: TrackedIndex | None = None
+    path: Path, store: JobStore, *, tracked: TrackedIndex | None = None,
+    source: Source = Source.CHROME_CLAUDE
 ) -> ImportStats:
     """Read `path`, upsert each row into `store`, return stats.
 
@@ -97,7 +98,7 @@ def import_chrome_claude_jsonl(
                 continue
 
             try:
-                job = _build_job(row, discovered_at=discovered_at)
+                job = _build_job(row, discovered_at=discovered_at, source=source)
             except Exception as e:
                 stats.skipped_malformed += 1
                 stats.errors.append(f"line {lineno}: failed to build Job: {e}")
@@ -107,6 +108,14 @@ def import_chrome_claude_jsonl(
                 stats.already_tracked += 1
                 continue
 
+            # Browser models may omit an ATS id or vary the department name.
+            # The same employer/title at the exact same posting URL is one job;
+            # retain its established identity so scoring and documents survive.
+            existing = next((j for j in store.jobs if j.url == job.url and
+                             j.company.casefold() == job.company.casefold() and
+                             j.title.casefold() == job.title.casefold()), None)
+            if existing is not None:
+                job.job_id, job.team = existing.job_id, existing.team
             outcome = store.upsert(job)
             if outcome == "inserted":
                 stats.inserted += 1
@@ -125,7 +134,8 @@ def import_chrome_claude_jsonl(
     return stats
 
 
-def _build_job(row: dict[str, Any], *, discovered_at: str) -> Job:
+def _build_job(row: dict[str, Any], *, discovered_at: str,
+               source: Source = Source.CHROME_CLAUDE) -> Job:
     """Build a Chrome-Claude-sourced Job from one JSONL row.
 
     Coerces empty strings to None for optional fields so the model's
@@ -144,7 +154,7 @@ def _build_job(row: dict[str, Any], *, discovered_at: str) -> Job:
         job_id=_opt("job_id"),
         title=str(row["title"]).strip(),
         team=_opt("team"),
-        source=Source.CHROME_CLAUDE,
+        source=source,
         url=str(row["url"]).strip(),
         location=str(row.get("location") or "").strip(),
         posted_date=_opt("posted_date"),

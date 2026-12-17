@@ -270,10 +270,38 @@ def web_research(client: ClaudeClient, prompt: str, *, model: str) -> WebEvidenc
     """Search public facts only; callers must never put resume/profile data here."""
     from .api_client import AnthropicAPIClient
     from .cli_client import _EXECUTOR, ClaudeCodeClient
+    from .openai_client import OpenAIClient
 
+    if isinstance(client, OpenAIClient):
+        return _openai_research(client, prompt, model)
     if isinstance(client, AnthropicAPIClient):
         return _api_research(client, prompt, model)
     if isinstance(client, ClaudeCodeClient):
         ctx = contextvars.copy_context()  # keep the usage_feature tag
         return _EXECUTOR.submit(ctx.run, asyncio.run, _cli_research(client, prompt, model)).result()
     raise LLMError("Web research is unavailable for this Claude client.")
+
+
+def _openai_research(client: Any, prompt: str, model: str) -> WebEvidence:
+    from .openai_client import response_text
+    from .public_web import read_page, search_sources
+
+    response = client.response([{"role": "user", "content": prompt}], model=model,
+        instructions="Search the web for current public facts. Cite sources and distinguish "
+                     "uncertain claims. Do not answer from memory alone.",
+        tools=[{"type": "web_search"}], required=True)
+    col = _Collector()
+    sources = search_sources(response)
+    unreadable = 0
+    for index, (url, title) in enumerate(sources):
+        col.add(url, title=title)
+        if index >= MAX_FETCHES:
+            continue
+        try:
+            final, text = read_page(url)
+            col.add(final, title=title, excerpt=text)
+        except (ValueError, OSError):
+            unreadable += 1
+    warning = (f"{unreadable} sources could not be read; they remain search listings."
+               if unreadable else "")
+    return WebEvidence(notes=response_text(response), sources=col.sources(), warning=warning)

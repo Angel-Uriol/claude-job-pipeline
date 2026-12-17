@@ -43,11 +43,13 @@ def _ui_deps() -> Check:
 def _auth() -> Check:
     s = load_secrets()
     ok = llm_available(s)
-    if s.auth_mode == "claude_code":
+    if s.auth_mode == "chatgpt":
+        fix = "ChatGPT account connected" if ok else "Continue with ChatGPT in Setup"
+    elif s.auth_mode == "claude_code":
         fix = "found `claude` CLI" if ok else "Install Claude Code and run `claude` once to log in"
     else:
         fix = "API key set" if ok else "Run `job-pipeline auth` or use the Setup page"
-    return (f"Claude auth ({s.auth_mode})", ok, fix)
+    return (f"AI connection ({s.auth_mode})", ok, fix)
 
 
 def _profile() -> Check:

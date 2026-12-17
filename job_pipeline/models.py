@@ -58,6 +58,7 @@ class Source(StrEnum):
     ASHBY = "ashby"
     REMOTEOK = "remoteok"
     JSEARCH = "jsearch"
+    CHROME_OPENAI = "chrome_openai"
     CHROME_CLAUDE = "chrome_claude"
     MANUAL = "manual"
 

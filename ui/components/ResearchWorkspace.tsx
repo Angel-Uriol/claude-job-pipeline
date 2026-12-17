@@ -93,7 +93,7 @@ export default function ResearchWorkspace({ kind }: { kind: ResearchKind }) {
             <input type="number" min={1} max={60} value={days} onChange={e => setDays(Number(e.target.value))} className={`${FIELD} w-28`} />
           </label>
         </div>}
-        <p className="mb-3 max-w-3xl text-xs leading-5 text-slate-500 dark:text-slate-400">Uses your Claude connection: up to six public searches per job, then a tailored analysis. Web search and model usage may incur API charges or consume your plan. Public queries use company, role, location and posting URL; your profile and resume evidence go only to Claude for analysis. Reports stay in this profile. Each click creates a new snapshot.</p>
+        <p className="mb-3 max-w-3xl text-xs leading-5 text-slate-500 dark:text-slate-400">Uses your AI connection: bounded public research per job, then a tailored analysis. Web search and model usage may incur API charges or consume your plan. Public queries use company, role, location and posting URL; your profile and resume evidence go only to AI for analysis. Reports stay in this profile. Each click creates a new snapshot.</p>
         <button type="button" onClick={() => void start()} disabled={starting || running || !selected.length || !Number.isInteger(days) || days < 1 || days > 60}
           className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
           {starting ? "Starting…" : running ? "Research in progress…" : compare ? `Research & compare (${selected.length})` : "Research & build my prep plan"}

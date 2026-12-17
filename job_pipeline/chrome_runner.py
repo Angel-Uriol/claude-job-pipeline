@@ -293,6 +293,10 @@ def check_chrome(secrets: Secrets | None = None) -> dict[str, Any]:
     from .llm.cli_client import cli_account
 
     s = secrets or load_secrets()
+    if s.provider == "openai":
+        from .openai_browser import check_browser
+
+        return check_browser()
     try:
         cli = _require_cli(s)
     except ChromeRunError as e:
@@ -390,6 +394,13 @@ def run_premium(
         check(s)  # monthly budget in "stop" mode
     except LLMError as e:
         raise ChromeRunError(str(e)) from e
+    if s.provider == "openai":
+        from .openai_browser import run
+
+        try:
+            return run(record, cfg, s, progress)
+        except LLMError as e:
+            raise ChromeRunError(str(e)) from e
     cli = _require_cli(s)
     # Quick connection test first (~10s on Haiku): if Chrome isn't reachable,
     # stop now instead of spending a full browsing session on Sonnet.
@@ -461,6 +472,8 @@ def run_pending_premium(
     profile: str | None,
     progress: ProgressFn | None = None,
     score: Callable[[], dict[str, Any]] | None = None,
+    request_ids: set[str] | None = None,
+    continue_on_error: bool = False,
 ) -> dict[str, Any]:
     """Claim + run this profile's queued premium searches, import the results
     (skipping jobs already in the tracker), then score them via `score`.
@@ -468,9 +481,14 @@ def run_pending_premium(
     from .applied_guard import load_tracked_index
     from .chrome_queue import ChromeQueue
     from .importers import import_chrome_claude_jsonl
+    from .models import Source
 
+    secrets = load_secrets()  # keep one provider for this batch
+    source = Source.CHROME_OPENAI if secrets.provider == "openai" else Source.CHROME_CLAUDE
     queue = ChromeQueue()
     pending = queue.pending_for(profile)
+    if request_ids is not None:
+        pending = [r for r in pending if r["id"] in request_ids]
     counts: dict[str, Any] = {"requests": 0, "found": 0, "imported": 0,
                               "already_tracked": 0, "failed": 0}
     if not pending:
@@ -484,9 +502,9 @@ def run_pending_premium(
         if queue.claim(rec["id"]) is None:
             continue
         counts["requests"] += 1
-        before = _plan_used()
+        before = _plan_used() if secrets.provider == "claude" else None
         try:
-            result = run_premium(rec, cfg, progress=progress)
+            result = run_premium(rec, cfg, progress=progress, secrets=secrets)
         except Exception as exc:  # noqa: BLE001 - never leave a request stuck "running"
             if isinstance(exc, ChromeRunError):
                 err = exc
@@ -503,11 +521,13 @@ def run_pending_premium(
                 counts["error_code"] = err.code
             if progress:
                 progress(f"Premium search failed: {err}")
-            break  # same cause would fail the rest (e.g. Chrome not connected)
+            if continue_on_error and err.code not in (CODE_NOT_CONNECTED, CODE_NEEDS_LOGIN):
+                continue
+            break  # reconnect before attempting more requests
         jsonl = out_dir / f"{rec['id']}.jsonl"
         jsonl.write_text("\n".join(json.dumps(j, ensure_ascii=False) for j in result["jobs"]),
                          encoding="utf-8")
-        stats = import_chrome_claude_jsonl(jsonl, store, tracked=tracked)
+        stats = import_chrome_claude_jsonl(jsonl, store, tracked=tracked, source=source)
         store.save()
         counts["found"] += len(result["jobs"])
         counts["imported"] += stats.inserted
@@ -516,8 +536,10 @@ def run_pending_premium(
             "found": len(result["jobs"]), "imported": stats.inserted,
             "already_tracked": stats.already_tracked, "notes": result["notes"],
             "pages_visited": result["pages_visited"], "cost_usd": result["cost"],
+            "coverage": result.get("coverage", []),
             # How much of the 5-hour plan window this run used (if readable).
-            "plan_pct_used": _delta(before, _plan_used()),
+            "plan_pct_used": _delta(before, _plan_used()) if before is not None else None,
+            "provider": secrets.provider,
         })
         if progress:
             progress(f"Found {len(result['jobs'])} roles, {stats.inserted} new. "

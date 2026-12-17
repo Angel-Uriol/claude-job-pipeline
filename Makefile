@@ -15,7 +15,7 @@ help:
 	@echo "  start       install anything missing, then open the web UI (one command)"
 	@echo "  install     Python + Node dependencies"
 	@echo "  dev         start the web UI (backend :8765 + frontend :8766)"
-	@echo "  auth        connect Claude from the terminal (API key or Claude Code login)"
+	@echo "  auth        choose and connect AI from the terminal (Claude or OpenAI)"
 	@echo "  setup       questionnaire from the terminal (same as the web Setup page)"
 	@echo "  doctor      check that everything is wired up"
 	@echo ""

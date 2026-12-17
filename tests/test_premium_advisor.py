@@ -166,3 +166,14 @@ def test_queue_endpoint_queues_jobs_and_companies(tmp_path: Path) -> None:
     rec = body["queued"]
     assert rec["ad_hoc_companies"] == ["Uber"] and rec["job_urls"] == ["https://ex.example/7"]
     assert body["usage"]["text"]
+
+
+def test_full_search_coverage_avoids_recommending_reviewed_sources() -> None:
+    cfg = _cfg()
+    entry = cfg.scrapers.no_api[0]
+    q = chrome_queue.ChromeQueue()
+    rec = q.enqueue(scope="selected", job_urls=[entry.careers_url], profile="p", premium=True)
+    q.claim(rec["id"])
+    q.finish(rec["id"], summary={"coverage": [{"url": entry.careers_url, "status": "reviewed"}]})
+    assert not premium_advisor.recommend(cfg, [], profile="p")
+    assert premium_advisor.recommend(cfg, [], profile="other")

@@ -53,6 +53,7 @@ from .document_routes import register_document_routes
 from .edit_routes import register_edit_routes
 from .events import EventBus, PipelineState, event_to_dict
 from .jobi_routes import register_jobi_routes
+from .openai_routes import register_openai_routes
 from .privacy_routes import register_privacy_routes
 from .profile_routes import register_profile_routes
 from .research_routes import register_research_routes
@@ -75,6 +76,7 @@ _ALLOWED_PHASES = {
     "handoff",
     "clean-discover",
     "daily",
+    "full-search",
     "resumes",
     # Premium search: the app launches Claude Code with Chrome (chrome_runner).
     "premium",
@@ -217,6 +219,7 @@ def create_app(*, config_path: str | Path | None = None) -> FastAPI:
 
     # First-run Setup page API (works before a profile exists).
     register_setup_routes(app)
+    register_openai_routes(app)
     # Profiles: one complete memory per person (switch / import / export).
     register_profile_routes(app)
     register_research_routes(app)
@@ -542,8 +545,8 @@ def create_app(*, config_path: str | Path | None = None) -> FastAPI:
         """
         if phase not in _ALLOWED_PHASES:
             raise HTTPException(400, f"unknown phase {phase!r}")
-        if state.running is not None:
-            raise HTTPException(409, f"pipeline busy with: {state.running}")
+        if state.running is not None or lock.locked():
+            raise HTTPException(409, "Wait for the current operation to finish.")
 
         # Build the resume filter only when relevant — ignored for all
         # other phases.
@@ -933,14 +936,26 @@ def create_app(*, config_path: str | Path | None = None) -> FastAPI:
         """
         if scope not in ("selected", "new", "mix"):
             raise HTTPException(400, f"unknown scope {scope!r}")
+        cfg = load_config(config_path)
+        names = list(company or [])
+        discovery = []
+        if scope in {"selected", "mix"} and not names:
+            names = [c.name for c in cfg.scrapers.no_api if c.platform != "linkedin_search"]
+        if scope in {"new", "mix"}:
+            discovery = [c.careers_url for c in cfg.scrapers.no_api
+                         if c.platform == "linkedin_search"]
+        if not names and not ad_hoc_company and not discovery:
+            raise HTTPException(400, "Choose at least one company to search.")
         try:
             record = ChromeQueue().enqueue(
                 scope=scope,
-                companies=company or [],
+                companies=names,
                 posted_within=posted_within,
                 score_after=score_after,
                 ad_hoc_companies=ad_hoc_company or [],
                 extra_notes=extra_notes,
+                premium=True, profile=paths.active_slug(),
+                job_urls=discovery,
             )
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
@@ -1121,11 +1136,13 @@ async def _run_pipeline_task(
             )
             run_cost = round(month_spend() - spent_before, 4)
             state.finish(phase, result)
-            cost_text = f" · Claude cost ≈ ${run_cost:.2f}" if run_cost > 0 else ""
+            cost_text = f" · AI cost ≈ ${run_cost:.2f}" if run_cost > 0 else ""
+            outcome = result.get("status", "complete") if phase == "full-search" else "complete"
             bus.publish_threadsafe(
                 ProgressEvent(
                     phase="done",
-                    message=f"{phase} complete{_result_summary(result)}{cost_text}",
+                    message=f"{phase} {outcome}"
+                    f"{_result_summary(result)}{cost_text}",
                     extra={"phase": phase, "result": result},
                 )
             )
@@ -1179,6 +1196,14 @@ def _dispatch(
     def progress(event: ProgressEvent) -> None:
         bus.publish_threadsafe(event)
 
+    if phase == "full-search":
+        from ..full_search import run_full_search
+
+        profile = None if paths.pinned_profile_dir() else paths.active_slug()
+        return run_full_search(cfg, store, load_secrets(), profile=profile,
+            stage=lambda name: _dispatch(name, cfg, store, bus),
+            say=lambda line: progress(ProgressEvent(phase="full-search", message=line)))
+
     if phase == "scrape":
         out = run_scrape(cfg, store, progress=progress)
         store.save()
@@ -1193,7 +1218,7 @@ def _dispatch(
     if phase == "pre-filter":
         secrets = load_secrets()
         if not llm_available(secrets):
-            raise RuntimeError("Claude is not connected — open the Setup page.")
+            raise RuntimeError("AI is not connected — open Setup → Choose AI.")
         out = run_pre_filter(
             cfg,
             secrets,
@@ -1207,7 +1232,7 @@ def _dispatch(
     if phase == "deep-fit":
         secrets = load_secrets()
         if not llm_available(secrets):
-            raise RuntimeError("Claude is not connected — open the Setup page.")
+            raise RuntimeError("AI is not connected — open Setup → Choose AI.")
         out = run_deep_fit(
             cfg,
             secrets,
@@ -1297,7 +1322,7 @@ def _dispatch(
             progress(
                 ProgressEvent(
                     phase="pre-filter",
-                    message="Claude not connected — skipping pre-filter.",
+                    message="AI not connected — skipping pre-filter.",
                 )
             )
 
@@ -1315,7 +1340,7 @@ def _dispatch(
             progress(
                 ProgressEvent(
                     phase="deep-fit",
-                    message="Claude not connected — skipping deep-fit.",
+                    message="AI not connected — skipping deep-fit.",
                 )
             )
 

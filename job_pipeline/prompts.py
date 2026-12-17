@@ -69,6 +69,8 @@ def candidate_block(profile: Profile) -> str:
     auth = p.work_authorization or "not specified"
     if p.needs_sponsorship:
         auth += " — NEEDS visa sponsorship"
+    elif p.needs_sponsorship is None:
+        auth += " — sponsorship needs unconfirmed; flag eligibility requirements for verification"
     parts = [
         f"Name: {p.name}",
         f"Headline: {p.headline}" if p.headline else "",

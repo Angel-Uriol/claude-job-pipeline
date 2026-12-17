@@ -235,7 +235,7 @@ def diagnose(args: DiagnoseIn, ctx: ToolContext) -> dict[str, Any]:
 
 
 def handoff_prompt(args: HandoffIn, ctx: ToolContext) -> dict[str, Any]:
-    """A ready-to-paste message for a NEW Claude Code Desktop chat."""
+    """A ready-to-paste message for a coding assistant chat."""
     text = build_handoff(args.problem, args.goal, ctx)
     return {"handoff": text, "note": "Shown to the user with a Copy button."}
 
@@ -262,20 +262,15 @@ def build_handoff(problem: str, goal: str, ctx: ToolContext) -> str:
         lines += [f"Last app run error: {str(ctx.pipeline['last_run_error'])[:300]}"]
     if errors:
         lines += ["", "Recent Chrome search errors:", *errors]
-    lines += [
-        "",
-        "Please:",
-        "1. Read `README.md` and `prompts/chrome_claude_runbook.md` in that folder.",
-        "2. Make sure the Claude in Chrome extension is connected to THIS chat (run "
-        "`/chrome` if needed).",
-    ]
+    from ..config import load_secrets
+
+    lines += ["", "Please:", "1. Read README.md in that folder.",
+              f"2. The selected provider is {load_secrets().provider}. Check its connection.",
+              "3. Diagnose the issue and use the app's browser-search runner for queued searches."]
+    if load_secrets().provider == "claude":
+        lines.append("For the Claude browser bridge, read prompts/chrome_claude_runbook.md.")
     if pending:
-        lines += [f"3. Run the {len(pending)} waiting Chrome search request(s) in "
-                  "`data/chrome_runs/pending/` by following the runbook, using "
-                  f"`--profile {slug}` for every command."]
-    else:
-        lines += ["3. Help me fix the problem above. If it's about Chrome searches, follow "
-                  "the runbook to search the companies' careers sites."]
+        lines.append(f"There are {len(pending)} pending browser searches for this profile.")
     lines += [
         "",
         "Rules: browse read-only — never log in, apply, fill forms or contact anyone. "
@@ -358,7 +353,7 @@ TOOLS: list[Tool] = [
     Tool("diagnose", "Run the app's health checks (Python, Node, resume renderer, UI, "
          "Claude login, profile, resume) and optionally test the Chrome connection.",
          DiagnoseIn, diagnose, "Running health checks…"),
-    Tool("handoff_prompt", "Write a ready-to-paste message for a NEW Claude Code Desktop "
+    Tool("handoff_prompt", "Write a ready-to-paste message for a coding assistant "
          "chat that can fix the problem or run the Chrome search with full context. Use "
          "when you can't fix it from here.", HandoffIn, handoff_prompt,
          "Writing a hand-off for Claude Code…"),
@@ -373,10 +368,11 @@ TOOLS: list[Tool] = [
          "Preparing a company change…"),
     Tool("propose_search_settings", "Propose changing search settings.", SettingsIn,
          propose_search_settings, "Preparing a settings change…"),
-    Tool("propose_start_search", "Propose running 'Find new jobs' (scrape + score new jobs).",
+    Tool("propose_start_search", "Propose running 'Find new jobs' "
+         "(boards + employer browser searches + scoring).",
          ReasonIn, propose_start_search, "Preparing a search…"),
     Tool("propose_premium_search", "Propose a premium Chrome search of specific companies' "
-         "careers sites (needs Claude in Chrome connected to Claude Code).", PremiumIn,
+         "careers sites using the selected AI provider and browser connection.", PremiumIn,
          propose_premium_search, "Preparing a Chrome search…"),
     Tool("propose_clear_chrome_queue", "Propose clearing stuck/waiting Chrome searches for "
          "this profile.", ReasonIn, propose_clear_chrome_queue, "Preparing a cleanup…"),

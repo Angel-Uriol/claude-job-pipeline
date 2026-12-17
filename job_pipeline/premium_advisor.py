@@ -43,7 +43,7 @@ _INACTIVE = {Status.DISMISSED, Status.APPLIED, Status.REJECTED, Status.AUTO_REJE
              Status.DEAD, Status.SKIPPED, Status.EXCLUDED}
 
 
-def _recently_searched(profile: str | None) -> set[str]:
+def _recently_searched(profile: str | None, cfg: Config) -> set[str]:
     """Companies with a premium request pending, running, or done recently."""
     cutoff = (datetime.now(UTC) - timedelta(days=RECENT_DAYS)).isoformat()
     names: set[str] = set()
@@ -53,7 +53,16 @@ def _recently_searched(profile: str | None) -> set[str]:
         if rec.get("status") == "error":
             continue
         if (rec.get("created_at") or "") >= cutoff or rec.get("status") in ("pending", "running"):
-            names.update(_normalize(n) for n in rec.get("ad_hoc_companies") or [])
+            names.update(_normalize(n) for n in [*(rec.get("ad_hoc_companies") or []),
+                                                *(rec.get("companies") or [])])
+            summary = rec.get("summary")
+            rows = summary.get("coverage", []) if isinstance(summary, dict) else []
+            coverage = {s["url"] for s in rows
+                        if s.get("status") == "reviewed"}
+            if rec.get("status") in ("pending", "running"):
+                coverage.update(rec.get("job_urls") or [])
+            names.update(_normalize(c.name) for c in cfg.scrapers.no_api
+                         if c.careers_url in coverage)
     return names
 
 
@@ -65,6 +74,8 @@ def learned_costs(profile: str | None) -> dict[str, Any]:
     for rec in ChromeQueue().list_status(limit=200):
         summ = rec.get("summary") if isinstance(rec.get("summary"), dict) else None
         if not rec.get("premium") or rec.get("profile") != profile or not summ:
+            continue
+        if summ.get("provider", "claude") != "claude":
             continue
         cost = summ.get("cost_usd")
         n = len(rec.get("ad_hoc_companies") or []) or 1
@@ -108,7 +119,7 @@ def recommend(
 ) -> list[dict[str, Any]]:
     """Ranked premium-search suggestions for this profile."""
     idx = targets or default_target_index()
-    skip = _recently_searched(profile)
+    skip = _recently_searched(profile, cfg)
     by_company = _jobs_by_company(jobs)
     dream = {_normalize(d) for d in cfg.profile.dream_companies}
     recs: list[dict[str, Any]] = []
@@ -194,6 +205,12 @@ def usage_message(est: dict[str, Any], secrets: Any = None) -> dict[str, Any]:
     from .plan_usage import get_plan_usage
 
     s = secrets or load_secrets()
+    if s.provider == "openai":
+        return {"mode": s.auth_mode, "warn": False, "plan": None,
+                "text": "Uses your ChatGPT plan. Review usage in ChatGPT Settings. "
+                        "Dollar estimates are unavailable." if s.auth_mode == "chatgpt" else
+                        "Billed to your OpenAI API account. Dollar estimates are unavailable; "
+                        "review usage and set limits in your OpenAI account."}
     cost = f"about ${est['usd_low']:.2f}–${est['usd_high']:.2f}"
     basis = (f" (from your last {est['learned_from_runs']} premium runs)"
              if est["learned_from_runs"] else " (rough estimate until your first run)")

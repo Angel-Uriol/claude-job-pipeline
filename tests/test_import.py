@@ -115,7 +115,8 @@ def test_import_malformed_json_logged_and_skipped(tmp_path: Path, store: JobStor
     p.write_text(
         json.dumps(_good_row(job_id="good"))
         + "\nthis is not valid json\n"
-        + json.dumps(_good_row(job_id="alsoogood")) + "\n",
+        + json.dumps(_good_row(job_id="alsoogood", url="https://example.com/jobs/alsoogood"))
+        + "\n",
         encoding="utf-8",
     )
     stats = import_chrome_claude_jsonl(p, store)

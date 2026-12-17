@@ -12,6 +12,8 @@ from .. import paths
 def set_env_values(values: dict[str, str], path: Path | None = None) -> Path:
     """Upsert KEY=value lines. Comments and unrelated keys are preserved.
     The file is created with owner-only permissions (it holds secrets)."""
+    if any("\n" in value or "\r" in value for value in values.values()):
+        raise ValueError("Settings must be single-line values.")
     p = path or paths.ENV_FILE
     lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
     remaining = dict(values)

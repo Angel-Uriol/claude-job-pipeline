@@ -199,11 +199,11 @@ function HandoffCard({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="jobi-pop rounded-xl border border-cyan-200 bg-cyan-50/60 p-3 dark:border-cyan-500/30 dark:bg-cyan-500/5">
-      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Hand this to Claude Code</p>
+      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Get help in your coding assistant</p>
       <ol className="mt-1 list-decimal pl-4 text-xs text-slate-600 dark:text-slate-300">
         <li>Copy the message below.</li>
-        <li>Open Claude Desktop → <b>Code</b> → start a new session in the app&apos;s folder.</li>
-        <li>Paste it and send. That chat can use Chrome and fix things directly.</li>
+        <li>Open your coding assistant and start a session in the app&apos;s folder.</li>
+        <li>Paste it and send. Give that session access to the repository to investigate.</li>
       </ol>
       <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2 text-[11px] text-slate-100">{text}</pre>
       <button
@@ -383,7 +383,7 @@ export default function JobiPanel({
         <JobiMascot size={34} mood={live ? "thinking" : "idle"} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold leading-tight">Jobi</p>
-          <p className="truncate text-[11px] opacity-90">Your job-search helper · {state?.model ?? "Claude"}</p>
+          <p className="truncate text-[11px] opacity-90">Your job-search helper · {state?.model ?? "AI"}</p>
         </div>
         <button type="button" onClick={() => void reset()} disabled={!!live}
           className="rounded-md px-2 py-1 text-xs font-semibold hover:bg-white/15 disabled:opacity-50">
@@ -397,7 +397,7 @@ export default function JobiPanel({
       <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
         {state?.demo ? (
           <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
-            Hi! I&apos;m Jobi. In the demo (made-up data) I&apos;m switched off, because I use Claude.{" "}
+            Hi! I&apos;m Jobi. In the demo (made-up data) I&apos;m switched off, because I use your AI connection.{" "}
             <Link href="/profiles" className="font-semibold underline">Start your own profile</Link> and I can help you
             edit it, find jobs and fix problems.
           </div>

@@ -95,27 +95,27 @@ export default function PrivacyPage() {
             <dt className="font-semibold">Stays on this computer</dt>
             <dd>
               Your profiles, resume, the jobs found, your application tracker, generated resumes and cover
-              letters, and your Claude key. Nothing is uploaded to us — there is no &quot;us&quot;; this app runs only
+              letters, and your AI credentials. Nothing is uploaded to us — there is no &quot;us&quot;; this app runs only
               on your computer.
             </dd>
           </div>
           <div>
-            <dt className="font-semibold">What Claude sees</dt>
+            <dt className="font-semibold">What your selected AI provider sees</dt>
             <dd>
-              To score jobs and write resumes, Claude (Anthropic) receives your resume, your profile answers and
+              To score jobs and write resumes, your chosen provider (Anthropic or OpenAI) receives your resume, your profile answers and
               the job descriptions. Web research for Compare / Interview prep sends only public search terms
               (company and role) — never your resume.
             </dd>
           </div>
           <div>
             <dt className="font-semibold">Never leaves</dt>
-            <dd>Your tracker notes, your spending history and anything you don&apos;t ask Claude to work on.</dd>
+            <dd>Your tracker notes, your spending history and anything you don&apos;t ask your AI to work on.</dd>
           </div>
         </dl>
       </section>
 
       <section id="budget" className={CARD}>
-        <h2 className="font-semibold text-slate-900 dark:text-slate-100">Claude spending this month</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-slate-100">AI usage this month</h2>
         {budget && (
           <>
             <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
@@ -124,12 +124,13 @@ export default function PrivacyPage() {
                 <span className="text-base font-normal text-slate-500"> of ${budget.budget_usd.toFixed(2)}</span>
               )}
             </p>
-            {budget.subscription && (
+            {budget.subscription && budget.provider === "claude" && (
               <p className="text-xs text-slate-500">
                 You use your Claude subscription, so this is the API-equivalent cost — it counts against your
                 plan&apos;s limits rather than being billed.
               </p>
             )}
+            {(budget.provider === "openai" || !budget.cost_complete) && <p className="mt-2 text-sm text-amber-700">Known costs only; OpenAI usage is not included in dollar totals. {budget.usage_url && <a className="underline" href={budget.usage_url} target="_blank" rel="noreferrer">Review account usage</a>}</p>}
             {features.length > 0 && (
               <ul className="mt-3 space-y-1 text-sm">
                 {features.map(([f, v]) => (
@@ -151,7 +152,7 @@ export default function PrivacyPage() {
             <span className="block text-xs text-slate-500">When it&apos;s reached</span>
             <select className={INPUT} value={mode} onChange={(e) => setMode(e.target.value as "warn" | "stop")}>
               <option value="warn">Just warn me</option>
-              <option value="stop">Stop using Claude</option>
+              <option value="stop">Stop AI calls</option>
             </select>
           </label>
           <button type="button" onClick={saveBudget} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
@@ -159,7 +160,7 @@ export default function PrivacyPage() {
           </button>
         </div>
         <p className="mt-2 text-xs text-slate-500">
-          Amounts are estimates from Claude&apos;s list prices. For a hard limit, also set one in the Anthropic Console.
+          Claude amounts are estimates. OpenAI costs are unavailable here, and stop mode blocks OpenAI calls when a dollar budget is set. Set provider-side spending limits in your account.
         </p>
         {msg && <p role="status" className="mt-2 text-sm text-slate-600 dark:text-slate-300">{msg}</p>}
       </section>

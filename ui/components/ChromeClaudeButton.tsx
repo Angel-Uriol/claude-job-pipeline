@@ -1,4 +1,4 @@
-// "Run Chrome Claude" — queue a browser job-search run.
+// "Browser search" — queue a browser job-search run.
 //
 // The web backend can't drive the browser itself (only a Claude Code agent
 // session holds the Claude-in-Chrome connection). So this button just
@@ -163,6 +163,7 @@ export default function ChromeClaudeButton({
       setTracked(rec);
       setPreview(null);
       onQueued?.();
+      await api.runPhase("premium");
     } catch (e) {
       setError(`Couldn't queue the run — ${msgOf(e)}`);
     } finally {
@@ -209,9 +210,9 @@ export default function ChromeClaudeButton({
         onClick={handleOpen}
         disabled={opening}
         className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
-        title="Queue a browser job-search run (Claude drives Chrome to scrape no-API companies and discover new ones)"
+        title="Search careers sites with your selected AI provider"
       >
-        {opening ? "Loading…" : "🌐 Run Chrome Claude…"}
+        {opening ? "Loading…" : "🌐 Browser search…"}
       </button>
 
       {tracked && <StatusChip rec={tracked} />}
@@ -233,11 +234,11 @@ export default function ChromeClaudeButton({
             className="fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
           >
             <h3 className="mb-1 font-semibold text-slate-900 dark:text-slate-100">
-              Run Chrome Claude
+              Browser search
             </h3>
             <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              Queues a run. A Claude Code watcher loop drives your browser and
-              imports the results — keep a loop running for it to start.
+              Searches careers pages with your selected AI provider, then imports
+              the results into this profile.
             </p>
 
             {/* Scope */}
@@ -336,7 +337,7 @@ export default function ChromeClaudeButton({
             {adHocCompanies.length > 0 && (
               <div className="mb-4">
                 <div className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Also search — Claude finds the careers page
+                  Also search — find the careers page
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {adHocCompanies.map((name) => (
@@ -502,7 +503,7 @@ function StatusChip({ rec }: { rec: ChromeClaudeRequest }) {
       title={summarize(rec)}
     >
       <span className="font-semibold">{labels[rec.status] ?? rec.status}</span>
-      <span className="opacity-70">· Chrome Claude</span>
+      <span className="opacity-70">· Browser search</span>
       {rec.status === "pending" && (
         <span className="opacity-70">(start a watcher loop to run)</span>
       )}

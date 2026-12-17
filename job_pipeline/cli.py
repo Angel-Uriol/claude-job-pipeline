@@ -64,7 +64,9 @@ def _llm_ready(secrets: Secrets) -> bool:
     """Log a helpful error and return False if Claude isn't reachable."""
     if llm_available(secrets):
         return True
-    if secrets.auth_mode == "claude_code":
+    if secrets.provider == "openai":
+        log.error("Connect OpenAI on the Setup page or run `job-pipeline auth`.")
+    elif secrets.auth_mode == "claude_code":
         log.error("Claude Code CLI not found. Install it, run `claude` once, or "
                   "switch to an API key with `job-pipeline auth`.")
     else:
@@ -594,8 +596,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True, metavar="<command>")
 
     # --- first-run setup ---------------------------------------------
-    p = sub.add_parser("auth", help="connect Claude (API key or your Claude Code login)")
-    p.add_argument("--mode", choices=["api_key", "claude_code"], default=None,
+    p = sub.add_parser("auth", help="connect Claude or OpenAI")
+    p.add_argument("--mode", choices=["api_key", "claude_code", "openai_api", "chatgpt"],
+                   default=None,
                    help="skip the prompt and pick a mode")
     p.set_defaults(func=cmd_auth)
 

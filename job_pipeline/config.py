@@ -54,10 +54,18 @@ class Secrets(BaseSettings):
     # How the pipeline talks to Claude:
     #   api_key     — an Anthropic API key (default, recommended)
     #   claude_code — your own locally logged-in Claude Code CLI
-    auth_mode: Literal["api_key", "claude_code"] = Field(
+    auth_mode: Literal["api_key", "claude_code", "openai_api", "chatgpt"] = Field(
         default="api_key", alias="JOB_PIPELINE_AUTH_MODE"
     )
     anthropic_api_key: str = Field(default="", alias="ANTHROPIC_API_KEY")
+    openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
+    chatgpt_account_id: str = Field(default="", alias="JOB_PIPELINE_CHATGPT_ACCOUNT_ID")
+    openai_model: str = Field(default="gpt-6.1-sol", alias="JOB_PIPELINE_OPENAI_MODEL")
+    openai_fast_model: str = Field(default="", alias="JOB_PIPELINE_OPENAI_FAST_MODEL")
+
+    @property
+    def provider(self) -> str:
+        return "openai" if self.auth_mode in {"openai_api", "chatgpt"} else "claude"
     # Monthly Claude spending budget in USD (0 = no budget) and what happens
     # when it's reached: "warn" (keep going, show a warning) or "stop".
     monthly_budget: float = Field(default=0.0, alias="JOB_PIPELINE_MONTHLY_BUDGET")
@@ -115,7 +123,7 @@ class Profile(BaseModel):
     years_experience: int = 0
     # Work authorization, in the candidate's words ("US citizen", "H-1B", ...)
     work_authorization: str = ""
-    needs_sponsorship: bool = False
+    needs_sponsorship: bool | None = False
     target_levels: list[str] = Field(default_factory=list)   # e.g. ["mid", "senior"]
     target_functions: list[TargetFunction] = Field(default_factory=list)
     must_have_skills: list[str] = Field(default_factory=list)

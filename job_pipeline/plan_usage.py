@@ -72,6 +72,8 @@ def _window(raw: Any) -> dict[str, Any] | None:
 def get_plan_usage(secrets: Secrets | None = None, *, fresh: bool = False) -> dict[str, Any]:
     """{available, five_hour, seven_day, detail}. Never raises."""
     s = secrets or load_secrets()
+    if s.provider == "openai":
+        return {"available": False, "detail": "Review usage in your OpenAI account settings."}
     if s.auth_mode != "claude_code":
         return {"available": False, "detail": "API-key mode: billed per token, not a plan."}
     now = time.time()

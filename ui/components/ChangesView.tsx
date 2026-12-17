@@ -1,4 +1,4 @@
-// "What Claude changed": your original resume wording next to the tailored
+// "What AI changed": your original resume wording next to the tailored
 // version, with changed words highlighted. Numbers must stay the same — if a
 // bullet's numbers differ, it's flagged so you can fix it before sending.
 
@@ -43,7 +43,7 @@ export default function ChangesView({ jobKey }: { jobKey: string }) {
   if (!data.tailored || !data.changes)
     return (
       <p className="text-xs text-slate-600 dark:text-slate-300">
-        This resume uses your original wording — Claude didn&apos;t change anything.
+        This resume uses your original wording — AI didn&apos;t change anything.
       </p>
     );
 
@@ -52,7 +52,7 @@ export default function ChangesView({ jobKey }: { jobKey: string }) {
   return (
     <div className="space-y-3 text-xs">
       <p className="text-slate-600 dark:text-slate-300">
-        Claude reworded {changed.length} of {c.bullets.length} bullet points
+        AI reworded {changed.length} of {c.bullets.length} bullet points
         {c.summary.changed ? " and your summary" : ""}. New words are{" "}
         <mark className="rounded bg-emerald-100 px-0.5 dark:bg-emerald-500/20">highlighted</mark>. Facts and
         numbers should be unchanged.

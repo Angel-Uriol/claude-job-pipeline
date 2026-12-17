@@ -8,7 +8,7 @@ from ..config import Secrets, load_secrets
 from .base import ClaudeClient, LLMError
 
 DEMO_MESSAGE = (
-    "This is the demo profile with made-up data, so Claude features are turned off. "
+    "This is the demo profile with made-up data, so AI features are turned off. "
     "Start your own profile to use them."
 )
 
@@ -32,6 +32,10 @@ def build_llm(secrets: Secrets | None = None) -> ClaudeClient:
     from .budget import check
 
     check(s)  # monthly budget in "stop" mode
+    if s.provider == "openai":
+        from .openai_client import OpenAIClient
+
+        return OpenAIClient(s)
     if s.auth_mode == "claude_code":
         from .cli_client import ClaudeCodeClient
 
@@ -46,6 +50,12 @@ def build_llm(secrets: Secrets | None = None) -> ClaudeClient:
 def llm_available(secrets: Secrets | None = None) -> bool:
     """Cheap check (no network): could `build_llm` succeed right now?"""
     s = secrets or load_secrets()
+    if s.auth_mode == "chatgpt":
+        from ..onboarding.chatgpt_login import connected
+
+        return connected()
+    if s.auth_mode == "openai_api":
+        return bool(s.openai_api_key)
     if s.auth_mode == "claude_code":
         from .cli_client import resolve_claude_cli
 
@@ -59,9 +69,12 @@ def self_check(model: str, secrets: Secrets | None = None) -> dict[str, Any]:
     info: dict[str, Any] = {"auth_mode": s.auth_mode, "model": model, "ok": False, "detail": ""}
     try:
         client = build_llm(s)
-        reply = client.text("Reply with exactly: OK", model=model, max_tokens=5)
+        reply = client.text("Reply with exactly: OK", model=model,
+                            max_tokens=2048 if s.provider == "openai" else 5)
         info["ok"] = "ok" in reply.lower()
-        info["detail"] = "Connected to Claude." if info["ok"] else f"Unexpected reply: {reply!r}"
+        name = "OpenAI" if s.provider == "openai" else "Claude"
+        info["model"] = getattr(client, "resolve_model", lambda m: m)(model)
+        info["detail"] = f"Connected to {name}." if info["ok"] else "Unexpected test reply."
         if s.auth_mode == "claude_code" and getattr(client, "api_key_was_present", False):
             info["detail"] += " (An ANTHROPIC_API_KEY in the environment was ignored.)"
     except LLMError as e:

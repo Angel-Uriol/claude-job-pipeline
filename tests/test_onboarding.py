@@ -363,7 +363,7 @@ def test_setup_auth_claude_code_saves_token(
 ) -> None:
     import job_pipeline.ui.setup_routes as sr
 
-    monkeypatch.setattr(sr, "self_check", lambda model: {"ok": True, "detail": "ok"})
+    monkeypatch.setattr(sr, "self_check", lambda model, secrets=None: {"ok": True, "detail": "ok"})
     bad = client.post("/api/setup/auth", json={"mode": "claude_code", "oauth_token": "nope"})
     assert bad.status_code == 400
     ok = client.post(
@@ -420,3 +420,15 @@ def test_resolve_cli_prefers_real_install_over_execpath(
     monkeypatch.setattr(cc.shutil, "which", lambda _n: None)
     monkeypatch.setattr(cc.Path, "home", lambda: tmp_path / "home")
     assert cc.resolve_claude_cli() == str(bundled)
+
+
+def test_unknown_sponsorship_survives_profile_save():
+    from job_pipeline.prompts import candidate_block
+
+    draft = COMPLETE.model_copy(update={
+        "work_authorization": "International student; work permission unconfirmed",
+        "needs_sponsorship": None,
+    })
+    cfg = Config(**build_config(draft, []))
+    assert cfg.profile.needs_sponsorship is None
+    assert "sponsorship needs unconfirmed" in candidate_block(cfg.profile)

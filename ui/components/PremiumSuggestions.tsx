@@ -1,8 +1,8 @@
-// PremiumSuggestions — the app recommending a ✨ premium (Claude in Chrome)
+// PremiumSuggestions — the app recommending a ✨ premium (your selected AI provider)
 // search only where it adds something: companies the regular scrape can't
 // see, dream companies whose board came up empty, strong jobs with an
 // incomplete description. Shows what it will cost in the user's terms —
-// live Claude-plan usage on a Claude Code login, dollars on an API key —
+// live AI-plan usage on a AI Code login, dollars on an API key —
 // then Check Chrome → Launch, all from here.
 
 "use client";
@@ -103,7 +103,7 @@ export default function PremiumSuggestions({
             ✨ Premium search suggestions
           </h2>
           <p className="mt-0.5 text-xs text-fuchsia-900/70 dark:text-fuchsia-100/70">
-            Places where the regular scrape is blind or thin. Claude opens these in your Chrome and
+            Places where the regular scrape is blind or thin. AI opens these in your Chrome and
             reads them like a person would — read-only, never applies or logs in.
           </p>
         </div>
@@ -225,7 +225,7 @@ export default function PremiumSuggestions({
           {chrome.connected ? "✓ " : "✗ "}
           {chrome.detail}
           {chrome.code === "chrome_needs_login" && (
-            <a href="/setup" className="ml-2 font-semibold underline">Open Setup → Connect Claude</a>
+            <a href="/setup" className="ml-2 font-semibold underline">Open Setup → Choose AI</a>
           )}
           {!chrome.connected && (
             <AskJobiButton message={`My Chrome search can't connect. The check said: "${chrome.detail}". Can you help me fix it?`} />

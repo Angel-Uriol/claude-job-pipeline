@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from .. import paths
 from ..config import LLMSettings, load_config, load_secrets
@@ -53,9 +53,12 @@ WATCHER_COMMAND = (
 
 
 class AuthBody(BaseModel):
-    mode: Literal["api_key", "claude_code"]
-    api_key: str = ""
-    oauth_token: str = ""  # from `claude setup-token` (claude_code mode)
+    mode: Literal["api_key", "claude_code", "openai_api", "chatgpt"]
+    model: str = Field(default="", max_length=120, pattern=r"^[a-zA-Z0-9._/-]*$")
+    fast_model: str = Field(default="", max_length=120, pattern=r"^[a-zA-Z0-9._/-]*$")
+    account_id: str = Field(default="", max_length=200, pattern=r"^[a-zA-Z0-9_-]*$")
+    api_key: str = Field(default="", max_length=1024, pattern=r"^[^\r\n]*$")
+    oauth_token: str = Field(default="", max_length=4096, pattern=r"^[^\r\n]*$")
 
 
 class InstallBody(BaseModel):
@@ -121,6 +124,13 @@ def _state_payload(state: InterviewState) -> dict[str, Any]:
     }
 
 
+def _connection_idle(app: FastAPI) -> None:
+    if (app.state.pipeline_state.running or app.state.lock.locked()
+            or getattr(app.state, "jobi_busy", False)):
+        raise HTTPException(409, "Wait for the current search or Jobi answer before "
+                                 "changing connections.")
+
+
 def register_setup_routes(app: FastAPI) -> None:
     """Attach the /api/setup/* routes to `app`."""
 
@@ -133,7 +143,10 @@ def register_setup_routes(app: FastAPI) -> None:
             "auth": {
                 "mode": s.auth_mode,
                 "connected": llm_available(s),
-                "api_key_preview": mask(s.anthropic_api_key),
+                "api_key_preview": mask(s.openai_api_key if s.provider == "openai"
+                                        else s.anthropic_api_key),
+                "openai_model": s.openai_model,
+                "openai_fast_model": s.openai_fast_model,
                 "cli": describe_cli(s.claude_cli_path, s.claude_code_oauth_token),
             },
             "interview": _state_payload(InterviewState.load()),
@@ -155,6 +168,7 @@ def register_setup_routes(app: FastAPI) -> None:
     # captures the token (see onboarding/login.py). The page polls /status.
     @app.post("/api/setup/login/start")
     async def setup_login_start(body: LoginStartBody | None = None) -> dict[str, Any]:
+        _connection_idle(app)
         kind = body.kind if body else "full"
         return await asyncio.to_thread(claude_login.start, load_secrets().claude_cli_path,
                                        kind)
@@ -180,25 +194,56 @@ def register_setup_routes(app: FastAPI) -> None:
 
     @app.post("/api/setup/auth")
     async def setup_auth(body: AuthBody) -> dict[str, Any]:
+        _connection_idle(app)
+        s = load_secrets()
         values: dict[str, str] = {"JOB_PIPELINE_AUTH_MODE": body.mode}
+        updates: dict[str, Any] = {"auth_mode": body.mode}
         key = body.api_key.strip()
-        if body.mode == "api_key":
+        if body.mode == "openai_api":
+            if not (key or s.openai_api_key):
+                raise HTTPException(400, "Paste an OpenAI API key first.")
+            if key:
+                values["OPENAI_API_KEY"] = key
+                updates["openai_api_key"] = key
+        elif body.mode == "api_key":
             if key:
                 if not key.startswith("sk-ant-"):
-                    raise HTTPException(400, "That doesn't look like an Anthropic API key "
-                                             "(they start with sk-ant-).")
+                    raise HTTPException(400, "Anthropic API keys start with sk-ant-.")
                 values["ANTHROPIC_API_KEY"] = key
-            elif not load_secrets().anthropic_api_key:
+                updates["anthropic_api_key"] = key
+            elif not s.anthropic_api_key:
                 raise HTTPException(400, "Paste an API key first.")
-        else:
+        elif body.mode == "claude_code":
             token = body.oauth_token.strip()
             if token:
                 if not token.startswith("sk-ant-oat"):
-                    raise HTTPException(400, "That doesn't look like a `claude setup-token` "
-                                             "token (they start with sk-ant-oat).")
+                    raise HTTPException(400, "Claude setup tokens start with sk-ant-oat.")
                 values["CLAUDE_CODE_OAUTH_TOKEN"] = token
-        set_env_values(values)
-        return await asyncio.to_thread(self_check, _models().fast_model)
+                updates["claude_code_oauth_token"] = token
+        if body.mode in {"openai_api", "chatgpt"}:
+            for field, env, value in (
+                ("openai_model", "JOB_PIPELINE_OPENAI_MODEL", body.model or s.openai_model),
+                ("openai_fast_model", "JOB_PIPELINE_OPENAI_FAST_MODEL", body.fast_model),
+                ("chatgpt_account_id", "JOB_PIPELINE_CHATGPT_ACCOUNT_ID",
+                 body.account_id or s.chatgpt_account_id),
+            ):
+                values[env] = value.strip()
+                updates[field] = value.strip()
+        async with app.state.lock:
+            candidate = s.model_copy(update=updates)
+            result = await asyncio.to_thread(self_check, _models().fast_model, candidate)
+            if (result["ok"] and candidate.provider == "openai" and
+                    candidate.openai_fast_model and
+                    candidate.openai_fast_model != candidate.openai_model):
+                result = await asyncio.to_thread(self_check, candidate.openai_model, candidate)
+            if result["ok"]:
+                if body.mode == "chatgpt":
+                    from ..onboarding import chatgpt_login
+
+                    chatgpt_login.select(candidate.chatgpt_account_id or
+                                         str(chatgpt_login.accounts()["active"]))
+                set_env_values(values)
+            return result
 
     @app.post("/api/setup/resume")
     async def setup_resume(file: UploadFile = File(...)) -> dict[str, Any]:  # noqa: B008

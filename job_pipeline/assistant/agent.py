@@ -85,6 +85,9 @@ def _model() -> str:
 
 
 def model_name() -> str:
+    s = load_secrets()
+    if s.provider == "openai":
+        return s.openai_model
     return _model()
 
 
@@ -144,13 +147,27 @@ def run_turn(message: str, *, page: str, ctx: tools.ToolContext, emit: Emit,
         return result, is_error
 
     system = system_prompt(page)
-    if s.auth_mode == "claude_code":
+    cost: float | None
+    if s.provider == "openai":
+        from ..llm.openai_client import OpenAIClient, function
+
+        text = OpenAIClient(s).tool_loop(
+            [*history, {"role": "user", "content": message}], model=model,
+            system=system + "\nYou are connected through OpenAI. Use only the supplied tools.",
+            definitions=[function(t.name, t.description, tool_schema_for(t.schema))
+                         for t in tools.TOOLS],
+            run_tool=lambda name, args: tool_runner(name, args)[0],
+            on_text=lambda delta: emit({"type": "text", "text": delta}), max_calls=MAX_STEPS,
+        )
+        cost = None
+    elif s.auth_mode == "claude_code":
         text, cost = _run_cli(message, history, system, model, s, tool_runner, emit)
     else:
         text, cost = _run_api(message, history, system, model, s, tool_runner, emit)
     append_history("assistant", text, cards=cards, handoff=handoffs[-1] if handoffs else "",
-                   cost_usd=round(cost, 4))
-    emit({"type": "done", "cost_usd": round(cost, 4), "text": text})
+                   cost_usd=round(cost, 4) if cost is not None else None)
+    emit({"type": "done", "cost_usd": round(cost, 4) if cost is not None else None,
+          "text": text})
     return {"text": text, "cost_usd": cost, "cards": cards}
 
 

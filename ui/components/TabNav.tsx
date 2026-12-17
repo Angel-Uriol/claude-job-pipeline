@@ -17,7 +17,7 @@ const TABS: { href: string; label: string }[] = [
   { href: "/compare", label: "Compare" },
   { href: "/interview", label: "Interview prep" },
   { href: "/profile", label: "My info" },
-  { href: "/setup", label: "Setup" },
+  { href: "/setup", label: "Setup & AI" },
 ];
 
 export default function TabNav() {

@@ -50,7 +50,7 @@ def current_feature() -> str:
     return _feature.get()
 
 
-def record(*, model: str, cost_usd: float, source: str, input_tokens: int = 0,
+def record(*, model: str, cost_usd: float | None, source: str, input_tokens: int = 0,
            output_tokens: int = 0, web_searches: int = 0, feature: str | None = None) -> None:
     """Append one call. Never raises — metering must not break the pipeline."""
     try:
@@ -60,7 +60,9 @@ def record(*, model: str, cost_usd: float, source: str, input_tokens: int = 0,
     row = {
         "ts": datetime.now(UTC).isoformat(timespec="seconds"),
         "profile": profile, "feature": feature or current_feature(),
-        "model": model, "source": source, "cost_usd": round(float(cost_usd or 0), 6),
+        "model": model, "source": source,
+        "provider": "openai" if source in {"chatgpt", "openai_api"} else "claude",
+        "cost_usd": round(cost_usd, 6) if cost_usd is not None else None,
         "input_tokens": int(input_tokens), "output_tokens": int(output_tokens),
         "web_searches": int(web_searches),
     }

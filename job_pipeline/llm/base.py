@@ -30,7 +30,7 @@ class LLMError(RuntimeError):
     answer that never validated). Message is safe to show in the UI."""
 
 
-class ClaudeClient(Protocol):
+class LLMClient(Protocol):
     """Minimal surface the pipeline needs from Claude."""
 
     #: "api_key" or "claude_code" — shown in the UI / doctor output.
@@ -62,7 +62,9 @@ class ClaudeClient(Protocol):
         ...
 
 
-# --- helpers shared by both clients ---------------------------------------
+ClaudeClient = LLMClient  # compatibility for existing integrations
+
+# --- helpers shared by clients -------------------------------------------
 
 
 def tool_schema_for(schema: type[BaseModel]) -> dict[str, Any]:

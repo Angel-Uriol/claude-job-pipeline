@@ -36,7 +36,7 @@ const PHASE_WORDS: Record<string, string> = {
   scrape: "Checking company career pages",
   jsearch: "Searching job boards",
   "pre-filter": "Removing jobs that don't match your rules",
-  "deep-fit": "Claude is reading and scoring the best ones",
+  "deep-fit": "AI is reading and scoring the best ones",
   digest: "Writing your summary",
   tracker: "Updating your tracker",
 };
@@ -88,7 +88,7 @@ export default function TodayPage() {
     const es = openEventStream((evt) => {
       if (evt.phase === "done" || evt.phase === "error") {
         setRunning(false);
-        setProgress(evt.phase === "error" ? `Stopped: ${evt.message}` : "Done — here's what's new.");
+        setProgress(evt.phase === "error" ? `Stopped: ${evt.message}` : "Search finished — see source coverage below.");
         setTimeout(refresh, 500);
         return;
       }
@@ -97,13 +97,14 @@ export default function TodayPage() {
       const count = evt.total ? ` (${evt.i ?? 0} of ${evt.total})` : "";
       setProgress(`${words}${count}…`);
     });
-    return () => es.close();
-  }, [refresh]);
+    const timer = setInterval(() => { if (running) refresh(); }, 5000);
+    return () => { es.close(); clearInterval(timer); };
+  }, [refresh, running]);
 
   const findJobs = async () => {
     setProgress("Starting…");
     try {
-      await api.runPhase("daily");
+      await api.runPhase("full-search");
       setRunning(true);
     } catch (e) {
       setProgress(e instanceof ApiError && e.status === 409 ? "A search is already running." : errText(e));
@@ -153,6 +154,7 @@ export default function TodayPage() {
           >
             {running ? "Searching…" : "Find new jobs"}
           </button>
+          <p className="mt-2 max-w-xs text-xs text-slate-500">Includes AI browser searches using your connected plan. Allow several minutes per batch.</p>
           {progress && (
             <p role="status" className="mt-2 max-w-xs text-xs text-slate-500 dark:text-slate-400">
               {progress}
@@ -172,6 +174,27 @@ export default function TodayPage() {
         </p>
       )}
 
+      {data?.last_search && (
+        <section className={`${CARD} mt-6`} aria-label="Last search coverage">
+          <h2 className="font-semibold">{data.last_search.status === "running" && running ? "Search in progress" : data.last_search.status === "complete" ? "Search complete" : "Search finished with gaps"}</h2>
+          <p className="mt-1 text-sm">{data.last_search.new_jobs} new jobs · {data.last_search.sources.filter(s => s.status === "reviewed").length} of {data.last_search.source_count ?? data.last_search.sources.filter(s => s.url).length} employer sources reviewed</p>
+          <p className="mt-1 text-xs text-slate-500">Started {new Date(data.last_search.started_at).toLocaleString()}. Reviewed pages can have no eligible vacancies. A source review does not guarantee every vacancy was found.</p>
+          {data.last_search.status === "partial" && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+            {data.last_search.sources.filter(s => s.url && s.status !== "reviewed").length} employer sources unavailable or unverified. Successful results are saved. Check the coverage details for skipped services and any stage errors.
+          </p>}
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer">Source coverage and search stages</summary>
+            <ul className="mt-2 space-y-3">
+              {data.last_search.sources.map((s, i) => <li key={i}>
+                <b>{s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="underline">{s.name}</a> : s.name}</b> — {s.status}
+                {s.detail && <p className="mt-1 whitespace-pre-line text-xs text-slate-500">{s.detail}</p>}
+              </li>)}
+              {Object.entries(data.last_search.stages).map(([name, s]) => <li key={name}>{name}: {s.status}{s.detail && ` — ${s.detail}`}</li>)}
+            </ul>
+          </details>
+        </section>
+      )}
+
       {/* --- top matches --- */}
       <section className="mt-8">
         <h2 className="flex items-center text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -181,7 +204,7 @@ export default function TodayPage() {
         {data && data.matches.length === 0 && (
           <div className={`${CARD} mt-3 text-sm text-slate-600 dark:text-slate-300`}>
             No open matches yet. Click <b>Find new jobs</b> — it checks your target companies and job
-            boards, then Claude scores what it finds. It usually takes a few minutes.
+            boards, then AI scores what it finds. It usually takes a few minutes.
           </div>
         )}
         <div className="mt-3 grid gap-4">
@@ -341,9 +364,10 @@ function BudgetLine({ budget }: { budget: NonNullable<TodayResponse["budget"]> }
   return (
     <div className="mt-3 w-56 text-left text-xs text-slate-500 dark:text-slate-400">
       <p>
-        Claude this month: <b>${budget.spent_usd.toFixed(2)}</b>
+        Known AI costs this month: <b>${budget.spent_usd.toFixed(2)}</b>
         {budget.budget_usd > 0 && <> of ${budget.budget_usd.toFixed(2)}</>}
-        {budget.subscription && " (API-equivalent)"}
+        {budget.subscription && budget.provider === "claude" && " (API-equivalent)"}
+        {(budget.provider === "openai" || !budget.cost_complete) && " · OpenAI costs unavailable"}
         {" · "}
         <Link href="/privacy" className="underline">
           {budget.budget_usd > 0 ? "Budget" : "Set a budget"}

@@ -36,7 +36,7 @@ export default function JobDrawer({
 }: Props) {
   const [busy, setBusy] = useState<"resume" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // ✨ premium read of this one posting (Claude in Chrome).
+  // ✨ premium read of this one posting (your selected AI provider).
   const [premiumNote, setPremiumNote] = useState<string | null>(null);
 
   if (!job) return null;
@@ -147,7 +147,7 @@ export default function JobDrawer({
           )}
 
           {job.fit_justification && (
-            <Section title="Claude's reasoning">
+            <Section title="AI's reasoning">
               <p className="leading-relaxed">{job.fit_justification}</p>
             </Section>
           )}
@@ -238,7 +238,7 @@ export default function JobDrawer({
                 }
               }}
               disabled={busy !== null || premiumNote !== null}
-              title="Claude opens this posting in your Chrome and reads the full description (uses more tokens)."
+              title="AI opens this posting in your Chrome and reads the full description (uses more tokens)."
               className="rounded-md border border-fuchsia-300 bg-fuchsia-50 px-3 py-2 text-sm font-semibold text-fuchsia-700 transition hover:bg-fuchsia-100 disabled:opacity-50 dark:border-fuchsia-500/30 dark:bg-fuchsia-500/15 dark:text-fuchsia-300"
             >
               ✨ Premium read

@@ -1,7 +1,7 @@
 // "Finish your application" panel inside the job drawer:
 //   - the apply checklist
-//   - cover letter: write it (Claude, evidence-backed) / download / warnings
-//   - review what Claude changed in the tailored resume, or go back to your wording
+//   - cover letter: write it (AI, evidence-backed) / download / warnings
+//   - review what AI changed in the tailored resume, or go back to your wording
 //   - print-ready page ("Save as PDF") — the .docx stays the main download
 
 "use client";
@@ -72,13 +72,13 @@ export default function ApplyKit({ job, onUpdate }: { job: Job; onUpdate: (j: Jo
           </a>
         ) : null}
         <button type="button" className={BTN} disabled={busy !== null} onClick={writeLetter}
-          title="Claude writes a short letter using only facts from your resume.">
+          title="AI writes a short letter using only facts from your resume.">
           {busy === "letter" ? "Writing…" : job.cover_letter_path ? "Rewrite cover letter" : "✉️ Write cover letter"}
         </button>
         {job.resume_path && (
           <>
             <button type="button" className={BTN} onClick={() => setShowChanges((s) => !s)}>
-              {showChanges ? "Hide changes" : "🔍 Review what Claude changed"}
+              {showChanges ? "Hide changes" : "🔍 Review what AI changed"}
             </button>
             <Link className={BTN} href={`/print/resume?job=${encodeURIComponent(job.key)}`} target="_blank">
               🖨 Print / Save as PDF

@@ -185,7 +185,7 @@ function Row({
       <LocationTag location={job.location} kind={job.location_kind} />
 
       {/* Posted (color-coded relative) */}
-      <PostedTag days={job.days_since_posted} />
+      <PostedTag days={job.posted_date ? job.days_since_posted : null} />
 
       {/* Status */}
       <StatusBadge status={job.status} />

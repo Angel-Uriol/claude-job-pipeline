@@ -90,7 +90,7 @@ def register_research_routes(app: FastAPI) -> None:
                 record.update(status="failed", progress=f"{e} Previous reports are still here.")
             except Exception:  # noqa: BLE001 - no raw provider errors / secrets in saved reports
                 record.update(status="failed", progress=(
-                    "Research could not finish. Check your Claude connection and retry; "
+                    "Research could not finish. Check your AI connection and retry; "
                     "previous reports are still available."
                 ))
             finally:

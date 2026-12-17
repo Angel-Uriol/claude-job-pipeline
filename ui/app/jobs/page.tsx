@@ -3,7 +3,7 @@
 //
 // Composition:
 //   <CountsHeader />     top-line totals + last-refreshed
-//   <PipelinePanel />    Run daily + per-phase buttons + progress strip
+//   <PipelinePanel />    Full search + per-phase buttons + progress strip
 //   <PremiumSuggestions /> where a ✨ Chrome search would add value, + its cost
 //   <FilterBar />        posted_within, location, min_score, verdict, search
 //   <JobsTable />        the work surface
